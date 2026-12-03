@@ -210,3 +210,59 @@ def test_cotizar_con_cantidades():
     cant = {p["nombre"]: p["cantidad"] for p in c["piezas"]}
     assert cant == {"Lucas": 3, "Lucas · letras": 3, "Sofia": 2, "Sofia · letras": 2}
     assert lw.info()["fuentes"] and len(lw.info()["impresoras"]) == 3
+
+
+# ----------------------------------------------------------------- LLA-007
+def _desvio_letras(h, nombre, o):
+    """Máximo apartamiento (mm) de los vértices de arriba de las letras a la curva real de la tipografía."""
+    import math
+    P, bb, bbh, s, _, _ = lc._escala(nombre, o)
+    segs = []
+    for Q in P:
+        Q = [((x - (bb[0] + bb[2]) / 2.0) * s, (y - (bbh[1] + bbh[3]) / 2.0) * s) for x, y in Q]
+        segs += [(Q[i - 1], Q[i]) for i in range(len(Q))]
+
+    def dist(p):
+        best = 1e9
+        for (ax, ay), (bx, by) in segs:
+            dx, dy = bx - ax, by - ay
+            L = dx * dx + dy * dy or 1e-12
+            t = max(0.0, min(1.0, ((p[0] - ax) * dx + (p[1] - ay) * dy) / L))
+            best = min(best, math.hypot(p[0] - ax - t * dx, p[1] - ay - t * dy))
+        return best
+
+    _, V, _ = h["piezas"][1]
+    zt = max(v[2] for v in V)
+    arriba = [v for v in V if abs(v[2] - zt) < 1e-6]
+    # sin las esquinas vivas de las serifas (la grilla las redondea apenas): el percentil 98
+    d = sorted(dist(v) for v in arriba)
+    return d[int(len(d) * 0.98)]
+
+
+@pytest.mark.spec("LLA-007")
+def test_densidad_alisa_las_curvas():
+    assert lc.DEFECTO["densidad"] == 3 and lc.opciones({"densidad": 9})["densidad"] == 5
+    assert lc.opciones({"densidad": 0})["densidad"] == 1
+    desvios, tris = [], []
+    for d in (1, 3, 5):
+        o = lc.opciones({"nombres": "Sofia", "densidad": d})
+        h = uno("Sofia", densidad=d)
+        for _, V, F in h["piezas"]:
+            assert ew.mesh_check(F)["closed"]
+        desvios.append(_desvio_letras(h, "Sofia", o))
+        tris.append(sum(len(F) for _, _, F in h["piezas"]))
+    assert desvios[0] > desvios[1] > desvios[2] and desvios[2] < 0.06, desvios
+    assert tris[0] < tris[1] < tris[2], tris
+    s = lw.build({"nombres": "Sofia", "densidad": 5})["summary"]
+    assert s["densidad"] == 5 and s["densidad_nombre"] == "Máxima" and s["triangulos"] == tris[2]
+    assert [d["nombre"] for d in lw.info()["densidades"]] == ["Baja", "Media", "Alta", "Muy alta", "Máxima"]
+
+
+@pytest.mark.spec("LLA-007")
+def test_densidad_alta_con_muchos_nombres_avisa():
+    nombres = "\n".join("Nombre%s" % chr(65 + i) for i in range(10))
+    r = lc.construir({"nombres": nombres, "densidad": 4}, solo=0)
+    assert any("tardar" in a for a in r["reporte"]["avisos"])
+    r = lc.construir({"nombres": nombres, "densidad": 3}, solo=0)
+    assert not any("tardar" in a for a in r["reporte"]["avisos"])
+    assert lc.opciones({"calidad": "preview"})["calidad"] == "borrador"

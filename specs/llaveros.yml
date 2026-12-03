@@ -80,3 +80,18 @@ specs:
     prioridad: alta
     nivel: web
     estado: activa
+  - id: LLA-007
+    titulo: Densidad poligonal elegible
+    descripcion: >
+      Un control de densidad (Baja, Media, Alta, Muy alta, Máxima) define qué tan fino se
+      calcula el contorno: con más densidad las curvas de las letras y del borde salen lisas,
+      sin facetas; la vista previa y las descargas usan la misma densidad.
+    criterio: >
+      La densidad va de 1 a 5 (por defecto 3, Alta); al subirla, el contorno de las letras se
+      aparta menos de la curva real de la tipografía (en Máxima, menos de 0,06 mm) y tiene más
+      triángulos; las mallas siguen cerradas; el reporte dice la densidad y los triángulos; con
+      densidad 4 o más y muchos nombres distintos se avisa que la descarga tarda más; el
+      cotizador calcula en borrador.
+    prioridad: media
+    nivel: motor
+    estado: activa
