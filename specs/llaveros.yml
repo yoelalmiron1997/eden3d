@@ -1,0 +1,82 @@
+area: Llaveros con nombre
+prefijo: LLA
+specs:
+  - id: LLA-001
+    titulo: Una lista de nombres con su cantidad
+    descripcion: >
+      Se escribe un nombre por renglón (o varios separados por coma) con la cantidad
+      opcional: "Lucas x3", "3 x Lucas", "Lucas, 3" o "Lucas (3)". Sin cantidad, sale uno.
+    criterio: >
+      Todas esas formas dan (nombre, cantidad); los renglones vacíos se ignoran; sin nombres,
+      con más de 16 letras, una cantidad fuera de 1..99 o un carácter que la tipografía no
+      tiene se rechaza con un mensaje en español; el SKU dice el nombre y la cantidad
+      (Llavero-Lucas-x3) o cuántos nombres y llaveros son (Llaveros-2-nombres-x5).
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: LLA-002
+    titulo: El llavero sigue el contorno del nombre, con el ojal a la izquierda
+    descripcion: >
+      Letras gruesas sobre una base que sigue el contorno del nombre (con los huecos de las
+      letras rellenos) y una oreja con el agujero para la argolla a la izquierda, como los
+      llaveros "Lucas" y "Sofia" de la foto.
+    criterio: >
+      La base es UNA sola componente conectada, sin huecos salvo el agujero; el agujero está
+      abierto con al menos 1,5 mm de pared; las letras quedan adentro de la base; cada malla
+      es cerrada; el largo no pasa el largo máximo (+1 mm) y un nombre largo se achica y se avisa.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: LLA-003
+    titulo: En relieve o en la misma capa (A1 mini con AMS lite)
+    descripcion: >
+      Dos colores con las letras en relieve (cambio de filamento a mano a la altura de la
+      base), dos colores al ras en las últimas capas para el AMS lite, o un solo color.
+    criterio: >
+      Relieve da LLAVERO de 0 a grosor y LETRAS de grosor a grosor + relieve con `cambio_mm`;
+      misma capa da LLAVERO y LETRAS con la misma altura arriba (grosor), las letras desde
+      grosor - capa_color y `capas_color` = capa / 0,2; un color da sólo LLAVERO con las
+      letras en relieve.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: LLA-004
+    titulo: Todos acomodados en la cama, en una o varias placas
+    descripcion: >
+      Las copias de todos los nombres se acomodan en la cama de la impresora elegida
+      (180 mm la A1 mini) con separación; si no entran en una, se reparten en varias placas.
+    criterio: >
+      Cada llavero queda dentro de la cama con el margen, sin pisarse con otro (separación
+      ≥ 3 mm); la vista previa muestra las mismas placas que se descargan; con más de una
+      placa se avisa.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: LLA-005
+    titulo: Descargas 3MF por placa y STL
+    descripcion: >
+      Un 3MF por placa con todos los llaveros (cada uno un objeto con su base y sus letras),
+      listo para Bambu Studio; si son varias placas, un ZIP con un 3MF por placa. Los STL,
+      uno por nombre distinto (y sus letras aparte).
+    criterio: >
+      El 3MF trae un objeto por copia con un componente por pieza y un
+      Metadata/model_settings.config con la base en el filamento 1 y las letras en el 2;
+      varias placas bajan como Llaveros-…_N-placas.zip; el ZIP de STL trae
+      Llavero-<Nombre>[_letras][_xN].stl binarios; el cotizador recibe cada nombre con su cantidad.
+    prioridad: media
+    nivel: motor
+    estado: activa
+  - id: LLA-006
+    titulo: Llaveros en la web
+    descripcion: >
+      La página llaveros.html arma la vista previa de un nombre de la lista, muestra las
+      placas y descarga la tanda; el inicio tiene la tarjeta "Llaveros con nombre" con su pop-up.
+    criterio: >
+      Arranca con "Lucas" y "Sofia" en la A1 mini; escribir la lista recalcula el conteo y
+      las placas; el selector "ver" cambia el llavero de la vista; pasar a misma capa muestra
+      el control de capas y oculta el de relieve; un color deja una sola malla; las descargas
+      3MF y STL funcionan; la tarjeta del inicio abre el pop-up con el link a llaveros.html;
+      sin errores en la consola.
+    prioridad: alta
+    nivel: web
+    estado: activa

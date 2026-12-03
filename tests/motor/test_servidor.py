@@ -153,6 +153,8 @@ def test_build_en_modo_servidor_sin_exportacion(tmp_path):
     cod = ("import sys; sys.path.insert(0, %r); import chapita_web, eden_web; "
            "assert chapita_web.build({'nombre': 'Roma'})['summary']['valid']; "
            "assert eden_web.build({})['summary']; "
+           "import llavero_web; assert llavero_web.build({'nombres': 'Lucas x2'})['summary']['valid']; "
+           "assert llavero_web.cotizar({'nombres': 'Lucas x2'})['piezas']; "
            "assert chapita_web.cotizar({'nombre': 'Roma'})['piezas']" % str(out / "py"))   # el cotizador sigue andando
     subprocess.check_call([sys.executable, "-c", cod])
 

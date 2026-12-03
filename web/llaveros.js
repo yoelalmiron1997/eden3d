@@ -1,0 +1,339 @@
+// © 2026 TecnoBear — Yoel Almirón. Todos los derechos reservados.
+// "Llaveros con nombre": una lista de nombres (con su cantidad) y salen todos los
+// llaveros acomodados en las placas de la impresora. Letras en relieve (cambio de
+// filamento a mano) o al ras en la misma capa (AMS lite de la Bambu Lab A1 mini).
+import * as THREE from "three";
+import { pantallaCarga } from "./cargando.js";
+import { tomarWorker } from "./motor-temprano.js";
+import { montarCotizador } from "./cotizador.js";
+import { montarHistorial } from "./historial.js";
+import { botonesPremium } from "./premium.js";
+import { exportar } from "./servidor.js";
+import { Viewer, SCENES } from "./viewer.js";
+import { mountAccount, openLogin } from "./auth-ui.js";
+import { onAuth } from "./auth.js";
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const num = (v, d = 1) => (+v).toFixed(d).replace(".", ",");
+
+// estado visible para los tests e2e (window.__llaveros)
+const state = { ready: false, busy: false, info: null, summary: null, parts: [], builds: 0, errors: [],
+  auth: null, scene: "estudio" };
+window.__llaveros = state;
+
+// ------------------------------------------------------------------ worker
+const worker = tomarWorker("llaveros-worker.js");      // ya arrancó en el <head>
+pantallaCarga({ motor: "llaveros", worker, estado: state });
+let seq = 0;
+const pending = new Map();
+worker.onmessage = (ev) => {
+  const { id, ok, result, error } = ev.data;
+  const p = pending.get(id);
+  if (!p) return;
+  pending.delete(id);
+  ok ? p.resolve(result) : p.reject(new Error(error));
+};
+function call(type, payload = {}) {
+  const id = ++seq;
+  return new Promise((resolve, reject) => {
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, type, ...payload });
+  });
+}
+
+const viewer = new Viewer($("viewer"));
+viewer.viewDist = 1.05;
+viewer.viewDir = new THREE.Vector3(-0.2, 1.15, 0.95);      // más desde arriba: el nombre se lee
+viewer.mats.LLAVERO = new THREE.MeshStandardMaterial({ color: 0x1f3fb0, roughness: 0.5, metalness: 0, side: THREE.DoubleSide });
+viewer.mats.LETRAS = new THREE.MeshStandardMaterial({ color: 0xd8261f, roughness: 0.45, metalness: 0, side: THREE.DoubleSide });
+window.__llaverosViewer = viewer;
+// normales con quiebre (como la chapita): techo, piso y paredes se suavizan por separado
+viewer.geom = (p) => {
+  const P = new Float32Array(p.positions), I = new Uint32Array(p.indices);
+  const nv = P.length / 3, mapa = new Map(), pos = [], idx = [];
+  const v = (i, k) => P[3 * i + k];
+  for (let t = 0; t < I.length; t += 3) {
+    const [a, b, c] = [I[t], I[t + 1], I[t + 2]];
+    const ux = v(b, 0) - v(a, 0), uy = v(b, 1) - v(a, 1), uz = v(b, 2) - v(a, 2);
+    const wx = v(c, 0) - v(a, 0), wy = v(c, 1) - v(a, 1), wz = v(c, 2) - v(a, 2);
+    const nz = ux * wy - uy * wx, nn = Math.hypot(uy * wz - uz * wy, uz * wx - ux * wz, nz) || 1;
+    const grupo = Math.abs(nz / nn) > 0.7 ? (nz > 0 ? 1 : 2) : 0;
+    for (const i of [a, b, c]) {
+      const key = grupo * nv + i;
+      let j = mapa.get(key);
+      if (j === undefined) { j = pos.length / 3; mapa.set(key, j); pos.push(v(i, 0), v(i, 1), v(i, 2)); }
+      idx.push(j);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pos), 3));
+  g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1));
+  g.computeVertexNormals();
+  return g;
+};
+Object.defineProperty(state, "viewer", { get: () => ({
+  meshes: viewer.model.children.filter((m) => m.isMesh).map((m) => m.name), triangles: viewer.triangles,
+  color: "#" + viewer.mats.LLAVERO.color.getHexString(), letras: "#" + viewer.mats.LETRAS.color.getHexString(),
+}) });
+
+// ------------------------------------------------------------------ opciones
+const SL = { alto: [1, " mm"], largo_max: [0, " mm"], contorno: [1, " mm"], grosor: [1, " mm"], relieve: [1, " mm"],
+  capa_color: [1, " mm"], agujero: [1, " mm"], separacion: [1, " mm"] };
+
+function opts() {
+  const o = { nombres: $("nombres").value, ver: +($("ver").value || 0), fuente: $("fuente").value,
+    impresora: $("impresora").value, colores: $("colores").value };
+  for (const k of Object.keys(SL)) o[k] = +$(k).value;
+  return o;
+}
+
+function setStatus(text, kind = "") {
+  const s = document.querySelector("[data-testid=estado]");
+  s.textContent = text;
+  s.className = "status " + kind;
+}
+
+function setBusy(on, text = "Calculando…") {
+  state.busy = on;
+  $("busy").hidden = !on;
+  $("busy-text").textContent = text;
+  const ok = !on && state.ready && !!state.summary?.valid;
+  $("build").disabled = on || !state.ready;
+  for (const id of ["dl3mf", "dlstl", "photo"]) $(id).disabled = !ok;
+}
+
+// la lista de "Ver en 3D": un renglón por nombre distinto, con su cantidad
+function pintarVer(s) {
+  const sel = $("ver");
+  const antes = sel.value;
+  sel.innerHTML = (s.nombres || []).map((n, k) =>
+    `<option value="${k}">${esc(n.nombre)}${n.cantidad > 1 ? ` (×${n.cantidad})` : ""}</option>`).join("");
+  sel.value = String(Math.min(+antes || 0, Math.max(0, (s.nombres || []).length - 1)));
+  if (s.ver !== undefined) sel.value = String(s.ver);
+  sel.disabled = !(s.nombres || []).length;
+}
+
+// dibujo de las placas: cada llavero en su lugar de la cama
+function placasSvg(s) {
+  const P = s.placas || [], L = s.cama_mm || 180, lado = 150;
+  if (!P.length) return "";
+  const k = lado / L;
+  const dib = (placa, n) => `<figure class="placa" data-testid="placa-${n + 1}"><svg viewBox="0 0 ${lado} ${lado}" width="${lado}" height="${lado}" role="img"
+      aria-label="Placa ${n + 1}: ${placa.length} llaveros"><rect x="0.5" y="0.5" width="${lado - 1}" height="${lado - 1}" rx="6" class="cama"/>
+      ${placa.map((e) => `<rect x="${((e.x - e.w / 2) * k).toFixed(1)}" y="${((L - e.y - e.h / 2) * k).toFixed(1)}" width="${(e.w * k).toFixed(1)}"
+        height="${(e.h * k).toFixed(1)}" rx="2" class="${e.k === s.ver ? "ll actual" : "ll"}"><title>${esc(e.nombre)}</title></rect>`).join("")}</svg>
+      <figcaption>Placa ${n + 1} · ${placa.length}</figcaption></figure>`;
+  const max = 4;
+  return P.slice(0, max).map(dib).join("") + (P.length > max ? `<p class="hint small">y ${P.length - max} placa(s) más</p>` : "");
+}
+
+function colores(s) {
+  if (s.cambio_mm) return [["Dos colores", `letras ${num(s.relieve_mm)} mm arriba · pausá y cambiá el filamento a los ${num(s.cambio_mm)} mm`, "f-colores"]];
+  if (s.capa_color_mm) return [["Misma capa", `letras al ras en las últimas ${s.capas_color} capas (${num(s.capa_color_mm)} mm) · filamento 2 en Bambu Studio`, "f-colores"]];
+  return [["Un color", `letras en relieve ${num(s.relieve_mm)} mm`, "f-colores"]];
+}
+
+function showReport(s) {
+  $("sku").textContent = s.sku || "—";
+  const a = s.actual || {};
+  const facts = s.valid ? [
+    ["Tanda", `${s.total} llavero${s.total === 1 ? "" : "s"} · ${s.distintos} nombre${s.distintos === 1 ? "" : "s"}`, "f-tanda"],
+    ["Placas", `${s.placas.length} de ${Math.round(s.cama_mm)} mm`, "f-placas"],
+    ["Este", `«${esc(a.nombre)}» · ${Math.round(a.medidas_mm[0])} × ${Math.round(a.medidas_mm[1])} × ${num(a.medidas_mm[2])} mm`, "f-medidas"],
+    ["Letra", `${num(a.letra_mm)} mm de alto${a.achicado ? " (achicada para el largo)" : ""}`, "f-letra"],
+    ...colores(s),
+    ["Agujero", `Ø ${num(s.agujero_mm)} mm`, "f-agujero", "minor"],
+    ["Cálculo", `${s.seconds} s`, "f-tiempo", "minor"],
+  ] : [];
+  $("facts").innerHTML = facts.map(([k, v, t, c]) => `<div class="${c || ""}"><dt>${k}</dt><dd data-testid="${t}">${v}</dd></div>`).join("");
+  $("placas").innerHTML = s.valid ? placasSvg(s) : "";
+  $("warnings").innerHTML = [...(s.errors || []).map((e) => `<li class="err">${esc(e)}</li>`),
+    ...(s.warnings || []).map((w) => `<li>${esc(w)}</li>`)].join("");
+  $("conteo").textContent = s.valid
+    ? `${s.total} llavero${s.total === 1 ? "" : "s"} en ${s.placas.length} placa${s.placas.length === 1 ? "" : "s"} de la ${$("impresora").selectedOptions[0]?.textContent || "impresora"}`
+    : (s.errors || [""])[0];
+}
+
+let pendingBuild = false;
+async function build() {
+  if (!state.ready) return;
+  if (state.busy) { pendingBuild = true; return; }
+  const o = opts();
+  setBusy(true, "Armando el llavero…");
+  try {
+    const r = await call("build", { opts: o });
+    state.summary = r.summary;
+    state.parts = r.parts.map((p) => ({ name: p.name, bytes: p.positions.byteLength }));
+    showReport(r.summary);
+    if (r.summary.valid) {
+      pintarVer(r.summary);
+      viewer.showModel(r.parts, null, false);
+      viewer.mats.LLAVERO.color.set($("color").value);
+      viewer.mats.LETRAS.color.set($("color-letras").value);
+      const marco = r.summary.actual.nombre + "|" + o.alto + "|" + o.largo_max;
+      if (marco !== state.marco) { viewer.fit(); state.marco = marco; }
+      state.builtOpts = o;
+    }
+    state.builds++;
+    setStatus(r.summary.valid ? `Listo · ${r.summary.seconds} s` : (r.summary.errors || ["No se pudo armar el llavero"])[0],
+      r.summary.valid ? "ok" : "err");
+  } catch (e) {
+    state.errors.push(String(e));
+    setStatus("Error: " + e.message, "err");
+  } finally {
+    setBusy(false);
+  }
+  if (pendingBuild) { pendingBuild = false; build(); }
+}
+
+function save(name, buffer, mime) {
+  const url = URL.createObjectURL(new Blob([buffer], { type: mime }));
+  const a = Object.assign(document.createElement("a"), { href: url, download: name });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+async function download(kind) {
+  if (!state.ready || state.busy || !state.summary?.valid) return;
+  if (!state.auth?.perms.download) {
+    openLogin("Ingresá o creá tu cuenta gratis para descargar los archivos para imprimir.");
+    return;
+  }
+  const n = state.summary.total;
+  setBusy(true, kind === "3mf" ? `Armando ${n} llavero${n === 1 ? "" : "s"} para la impresora…` : "Armando los STL…");
+  try {
+    const r = await exportar("llaveros", kind, { opts: state.builtOpts || opts() }, call);
+    state.lastDownload = { name: r.name, bytes: r.data.byteLength };
+    save(r.name, r.data, r.name.endsWith(".zip") ? "application/zip" : (kind === "3mf" ? "model/3mf" : "model/stl"));
+    setStatus(`Descargado ${r.name}`, "ok");
+  } catch (e) {
+    state.errors.push(String(e));
+    setStatus("Error: " + e.message, "err");
+  } finally {
+    setBusy(false);
+  }
+}
+
+function takePhoto() {
+  const r = viewer.photo(1080, 1350);
+  const a = Object.assign(document.createElement("a"), { href: r.url, download: `${state.summary?.sku || "llavero"}.png` });
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  state.lastPhoto = { width: r.width, height: r.height };
+  setStatus("Foto descargada (1080×1350)", "ok");
+}
+
+function sceneButtons() {
+  $("scenes").innerHTML = Object.entries(SCENES).map(([k, S]) => `
+    <button type="button" role="radio" data-k="${k}" data-testid="escena-${k}" aria-pressed="${k === state.scene}">${S.label}</button>`).join("");
+}
+
+function sections() {
+  const mobile = window.matchMedia("(max-width: 860px)").matches;
+  for (const f of document.querySelectorAll("fieldset.sec")) {
+    if (mobile && f.hasAttribute("data-closed-mobile")) f.classList.add("closed");
+    const lg = f.querySelector("legend");
+    lg.setAttribute("role", "button");
+    lg.tabIndex = 0;
+    lg.dataset.testid = "sec-" + f.dataset.sec;
+    const toggle = () => { f.classList.toggle("closed"); lg.setAttribute("aria-expanded", String(!f.classList.contains("closed"))); };
+    lg.setAttribute("aria-expanded", String(!f.classList.contains("closed")));
+    lg.addEventListener("click", toggle);
+    lg.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } });
+  }
+}
+
+// relieve o misma capa: qué controles se ven y la explicación
+function ui() {
+  const c = $("colores").value;
+  $("relieve-row").hidden = c === "ams";
+  $("capa-row").hidden = c !== "ams";
+  $("colores-hint").textContent = c === "ams"
+    ? "Todo plano: la base y las letras terminan a la misma altura y las últimas capas llevan los dos colores. Abrí el 3MF en Bambu Studio: la base ya viene en el filamento 1 y las letras en el 2 (AMS lite de la A1 mini)."
+    : (c === "relieve"
+      ? "Las letras sobresalen arriba de la base, como en la foto: en cualquier impresora, pausá en esa capa y cambiá el filamento (o usá el AMS con un cambio de color por altura)."
+      : "Un solo color, con las letras en relieve.");
+}
+
+function sliderText(k) {
+  const [d, u] = SL[k];
+  return num($(k).value, d) + u;
+}
+
+// ------------------------------------------------------------------ arranque
+async function main() {
+  sections();
+  sceneButtons();
+  try {
+    const boot = await call("init");
+    state.info = boot.info;
+    const I = boot.info;
+    const opcion = (l) => l.map((e) => `<option value="${e.id}">${esc(e.nombre)}</option>`).join("");
+    $("fuente").innerHTML = opcion(I.fuentes);
+    $("fuente").value = I.defecto.fuente;
+    $("colores").innerHTML = opcion(I.colores);
+    $("colores").value = I.defecto.colores;
+    $("impresora").innerHTML = opcion(I.impresoras);
+    $("impresora").value = I.defecto.impresora;
+    for (const id of ["fuente", "colores", "impresora"]) $(id).disabled = false;
+    ui();
+    $("engine-v").textContent = I.motor;
+    $("build-id").textContent = "web " + boot.version;
+    state.ready = true;
+    state.bootSeconds = boot.seconds;
+    setStatus(`Motor listo en ${boot.seconds.toFixed(1)} s`, "ok");
+    await build();
+  } catch (e) {
+    state.errors.push(String(e));
+    setStatus("No se pudo cargar el motor: " + e.message, "err");
+  }
+}
+
+let tTexto = null;
+$("nombres").addEventListener("input", () => { clearTimeout(tTexto); tTexto = setTimeout(build, 800); });
+$("ver").addEventListener("change", () => build());
+for (const id of ["fuente", "colores", "impresora"]) $(id).addEventListener("change", () => { ui(); build(); });
+for (const k of Object.keys(SL)) {
+  $(k).addEventListener("input", () => { $("o-" + k).textContent = sliderText(k); });
+  $(k).addEventListener("change", () => build());
+}
+$("build").addEventListener("click", () => build());
+$("dl3mf").addEventListener("click", () => download("3mf"));
+$("dlstl").addEventListener("click", () => download("stl"));
+botonesPremium(state, [{ el: $("photo"), que: "El render (foto)", accion: () => takePhoto() }]);
+$("color").addEventListener("change", () => viewer.mats.LLAVERO.color.set($("color").value));
+$("color-letras").addEventListener("change", () => viewer.mats.LETRAS.color.set($("color-letras").value));
+$("scenes").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-k]");
+  if (!b) return;
+  state.scene = b.dataset.k;
+  viewer.setScene(state.scene);
+  sceneButtons();
+});
+
+mountAccount($("account"));
+onAuth((a) => { state.auth = a; });
+window.addEventListener("error", (e) => state.errors.push(String(e.message)));
+main();
+
+// cotizador: gramos de filamento y costo de toda la tanda
+window.__cotizador = montarCotizador({
+  dentro: document.getElementById("dl3mf").closest(".actions"),
+  pedir: () => call("cotizar", { opts: state.builtOpts || opts() }),
+  version: () => state.builds,
+  nombre: "los llaveros",
+});
+
+// historial: deshacer / rehacer (Ctrl+Z), vista inicial y "Default"
+window.__historial = montarHistorial({
+  controles: () => ["nombres", "fuente", "impresora", "colores", ...Object.keys(SL)],
+  refrescar: () => ui(),
+  generar: () => build(),
+  version: () => state.builds,
+  ocupado: () => state.busy,
+  viewer,
+});
