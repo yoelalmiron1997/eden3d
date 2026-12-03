@@ -266,3 +266,36 @@ def test_densidad_alta_con_muchos_nombres_avisa():
     r = lc.construir({"nombres": nombres, "densidad": 3}, solo=0)
     assert not any("tardar" in a for a in r["reporte"]["avisos"])
     assert lc.opciones({"calidad": "preview"})["calidad"] == "borrador"
+
+
+# ----------------------------------------------------------------- LLA-008
+@pytest.mark.spec("LLA-008")
+def test_placa_en_la_impresora():
+    o = {"nombres": "Lucas x10\nSofia x12\nMateo x6\nValentina x4", "densidad": 3}
+    plan = lc.plan_rapido(lc.opciones(o))
+    s = lw.build(o)["summary"]
+    por = s["por_nombre"]
+    assert [d["cantidad"] for d in por] == [10, 12, 6, 4] and sum(sum(d["placas"]) for d in por) == s["total"] == 32
+    for i, placa in enumerate(plan["placas"]):
+        for k, d in enumerate(por):
+            assert d["placas"][i] == sum(1 for e in placa if e["k"] == k)
+    lw._MEMO.clear()
+    for i, placa in enumerate(plan["placas"]):
+        r = lw.build_placa(dict(o, placa=i))
+        ps = r["summary"]
+        assert ps["valid"] and ps["placa"] == i and ps["placas"] == len(plan["placas"]) and ps["cama_mm"] == 180
+        assert [(e["k"], e["x"], e["y"]) for e in ps["instancias"]] == [(e["k"], e["x"], e["y"]) for e in placa]
+        distintos = {e["k"] for e in placa}
+        assert {p["k"] for p in r["parts"]} == distintos
+        assert len(r["parts"]) == 2 * len(distintos)                    # base + letras, una vez por nombre
+        assert sum(c["cantidad"] for c in ps["conteo"]) == len(placa)
+        # cada nombre centrado en el origen (la página lo pone en x, y de la cama)
+        for p in r["parts"]:
+            if p["name"] == "LLAVERO":
+                import array
+                v = array.array("f")
+                v.frombytes(p["positions"])
+                xs, ys = v[0::3], v[1::3]
+                assert abs(min(xs) + max(xs)) < 0.05 and abs(min(ys) + max(ys)) < 0.05
+    assert lw.build_placa(dict(o, placa=99))["summary"]["placa"] == len(plan["placas"]) - 1
+    assert not lw.build_placa({"nombres": ""})["summary"]["valid"]

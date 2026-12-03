@@ -95,3 +95,19 @@ specs:
     prioridad: media
     nivel: motor
     estado: activa
+  - id: LLA-008
+    titulo: La placa en la impresora y cuántos de cada diseño
+    descripcion: >
+      En la vista 3D se puede pasar de "Un llavero" a "En la impresora": la placa elegida
+      con todas sus copias acomodadas sobre una impresora de cama móvil tipo A1 mini (con la
+      placa PEI de la cama elegida), en cualquier escenario. El reporte tiene una tabla "Por
+      diseño" con la cantidad de cada nombre (− / +) y en qué placa va cada copia.
+    criterio: >
+      La placa en 3D tiene exactamente las copias del plan de esa placa (las mismas que baja
+      el 3MF), centradas en sus lugares de la cama, y cada nombre distinto se calcula una sola
+      vez; se navega entre placas (‹ ›) o tocando el dibujo de una placa; la tabla suma el
+      total, reparte las copias por placa igual que el plan, y − / + reescriben la lista
+      ("Nombre xN") y recalculan; sin errores en la consola.
+    prioridad: alta
+    nivel: motor
+    estado: activa

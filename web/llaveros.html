@@ -139,10 +139,22 @@ Sofia</textarea>
     <div class="column">
     <section class="stage" aria-label="Vista 3D">
       <div id="viewer" class="viewer" data-testid="visor"></div>
+      <div class="modo-vista" data-testid="modo-vista">
+        <div class="seg seg-modo" role="radiogroup" aria-label="Qué se ve">
+          <button type="button" role="radio" data-modo="llavero" data-testid="modo-llavero" aria-pressed="true">Un llavero</button>
+          <button type="button" role="radio" data-modo="placa" data-testid="modo-placa" aria-pressed="false">En la impresora</button>
+        </div>
+        <div class="placa-nav" id="placa-nav" hidden>
+          <button type="button" id="placa-ant" data-testid="placa-ant" aria-label="Placa anterior">‹</button>
+          <span id="placa-txt" data-testid="placa-actual">Placa 1</span>
+          <button type="button" id="placa-sig" data-testid="placa-sig" aria-label="Placa siguiente">›</button>
+        </div>
+      </div>
       <div class="busy" id="busy" hidden><span class="spinner"></span><span id="busy-text">Calculando…</span></div>
       <article class="report" data-testid="reporte" aria-live="polite">
         <h2 id="sku" data-testid="sku">—</h2>
         <dl id="facts"></dl>
+        <div id="disenos" class="disenos" data-testid="por-diseno"></div>
         <div id="placas" class="placas" data-testid="placas"></div>
         <ul id="warnings" class="warnings" data-testid="avisos"></ul>
       </article>

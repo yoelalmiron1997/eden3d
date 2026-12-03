@@ -83,8 +83,70 @@ def build(opts):
                 "actual": {"nombre": inf["nombre"], "cantidad": o["lista"][k][1], "letra_mm": inf["letra_mm"],
                            "medidas_mm": [inf["ancho_mm"], inf["alto_mm"], inf["grosor_mm"]], "achicado": inf["achicado"]},
                 "ojal": inf["ojal"], "placas": plan["placas"], "cama_mm": plan["cama"],
+                "por_nombre": _por_nombre(o["lista"], plan["placas"]),
                 "triangulos": sum(len(F) for _, _, F in h["piezas"])})
     return {"summary": rep, "parts": parts}
+
+
+def _por_nombre(lista, placas):
+    """Cuántas copias de cada nombre van y en qué placa: [{nombre, cantidad, placas: [n por placa]}]."""
+    out = [{"nombre": n, "cantidad": c, "placas": [0] * len(placas)} for n, c in lista]
+    for i, placa in enumerate(placas):
+        for e in placa:
+            out[e["k"]]["placas"][i] += 1
+    return out
+
+
+_MEMO = {}          # llaveros ya calculados para la vista de placa (el worker vive entre pedidos)
+
+
+def _llavero_memo(nombre, o):
+    claves = ("fuente", "alto", "largo_max", "contorno", "grosor", "relieve", "capa_color", "agujero", "colores", "calidad",
+              "densidad")
+    k = (nombre,) + tuple(o[c] for c in claves)
+    if k not in _MEMO:
+        if len(_MEMO) > 80:
+            _MEMO.clear()
+        _MEMO[k] = lc.llavero(nombre, o)
+    return _MEMO[k]
+
+
+def build_placa(opts):
+    """La placa n (opts.placa) como queda en la impresora: cada nombre distinto una vez (en
+    densidad baja: a esa distancia no se notan las facetas) y dónde va cada copia."""
+    t0 = time.time()
+    try:
+        o = lc.opciones(dict(opts or {}, calidad="borrador"))
+    except ValueError as e:
+        return {"summary": {"valid": False, "errors": [str(e)]}, "parts": []}
+    plan = lc.plan_rapido(o)
+    try:
+        n = int((opts or {}).get("placa") or 0)
+    except (TypeError, ValueError):
+        n = 0
+    n = max(0, min(len(plan["placas"]) - 1, n))
+    placa = plan["placas"][n]
+    parts, instancias, centros = [], [], {}
+    for e in placa:
+        k = e["k"]
+        if k not in centros:
+            h = _llavero_memo(o["lista"][k][0], o)
+            allv = [v for _, V, _ in h["piezas"] for v in V]
+            cx = (min(v[0] for v in allv) + max(v[0] for v in allv)) / 2.0
+            cy = (min(v[1] for v in allv) + max(v[1] for v in allv)) / 2.0
+            centros[k] = True
+            for nombre, V, F in h["piezas"]:
+                pos, idx = _pack([(a - cx, b - cy, c) for a, b, c in V], F)
+                parts.append({"k": k, "name": nombre, "positions": pos, "indices": idx, "triangles": len(F)})
+        instancias.append({"k": k, "nombre": e["nombre"], "x": e["x"], "y": e["y"]})
+    conteo = {}
+    for e in placa:
+        conteo[e["nombre"]] = conteo.get(e["nombre"], 0) + 1
+    return {"summary": {"valid": True, "errors": [], "placa": n, "placas": len(plan["placas"]), "cama_mm": plan["cama"],
+                        "impresora": o["impresora"], "instancias": instancias, "total": len(placa),
+                        "conteo": [{"nombre": k, "cantidad": v} for k, v in conteo.items()],
+                        "seconds": round(time.time() - t0, 2)},
+            "parts": parts}
 
 
 def _normal(opts):

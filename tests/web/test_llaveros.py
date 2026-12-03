@@ -93,3 +93,64 @@ def test_tarjeta_llaveros_en_el_inicio(browser, base_url):
     assert pg.locator(T % "popup-llaveros").is_visible()
     assert pg.locator(T % "abrir-llaveros").get_attribute("href") == "llaveros.html"
     ctx.close()
+
+
+@pytest.mark.spec("LLA-008")
+def test_placa_en_la_impresora_y_cantidades(browser, base_url):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = ctx.new_page()
+    errores = []
+    pg.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)
+    pg.on("pageerror", lambda e: errores.append(str(e)))
+    pg.goto(base_url + "llaveros.html")
+    pg.wait_for_function("window.__llaveros && window.__llaveros.builds >= 1 && !window.__llaveros.busy", timeout=READY_MS)
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "inp-nombres").fill("Lucas x10\nSofia x12\nMateo x6\nValentina x4")
+    esperar(pg, b)
+    s = pg.evaluate("window.__llaveros.summary")
+    # tabla por diseño: cantidades y reparto por placa
+    assert pg.locator(T % "por-diseno" + " tbody tr").count() == 4
+    assert pg.locator(T % "cant-1").inner_text() == "12"
+    assert "32 llaveros" in pg.locator(T % "por-diseno" + " caption").inner_text()
+    # − / + reescriben la lista y recalculan
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "mas-3").click()
+    pg.locator(T % "mas-3").click()
+    esperar(pg, b)
+    assert pg.locator(T % "inp-nombres").input_value() == "Lucas x10\nSofia x12\nMateo x6\nValentina x6"
+    assert pg.evaluate("window.__llaveros.summary.total") == 34
+    assert pg.locator(T % "menos-0").is_enabled()
+    # en la impresora: la placa 1 con sus copias
+    assert not pg.locator(T % "placa-ant").is_visible()
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "modo-placa").click()
+    esperar(pg, b)
+    s = pg.evaluate("window.__llaveros.summary")
+    info = pg.evaluate("window.__llaveros.placaInfo")
+    assert info["placa"] == 0 and info["placas"] == len(s["placas"]) and info["instancias"] == len(s["placas"][0])
+    assert sorted(set(info["meshes"])) == ["LETRAS", "LLAVERO"]
+    assert "IMPRESORA" in pg.evaluate("window.__llaverosViewer.model.children.map((c) => c.name)")
+    assert pg.locator(T % "placa-actual").inner_text().startswith("Placa 1 de %d" % len(s["placas"]))
+    # siguiente placa, y tocando el dibujo de la última
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "placa-sig").click()
+    esperar(pg, b)
+    assert pg.evaluate("window.__llaveros.placaInfo.placa") == 1
+    assert pg.evaluate("window.__llaveros.placaInfo.instancias") == len(s["placas"][1])
+    ult = len(s["placas"])
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % ("placa-%d" % ult)).click()
+    esperar(pg, b)
+    assert pg.evaluate("window.__llaveros.placaInfo.placa") == ult - 1
+    assert pg.locator(T % "placa-sig").is_disabled()
+    # el escenario no saca la impresora
+    pg.locator(T % "escena-oficina").click()
+    assert "IMPRESORA" in pg.evaluate("window.__llaverosViewer.model.children.map((c) => c.name)")
+    # volver a un llavero (tocando el nombre en la tabla)
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "por-diseno" + " .ver-diseno").nth(2).click()
+    esperar(pg, b)
+    assert pg.evaluate("window.__llaveros.summary.actual.nombre") == "Mateo"
+    assert pg.evaluate("window.__llaveros.viewer.meshes") == ["LLAVERO", "LETRAS"]
+    assert not errores, errores
+    ctx.close()

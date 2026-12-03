@@ -727,3 +727,33 @@ dialog.modal::backdrop { background: rgba(5, 8, 9, .78); backdrop-filter: none; 
 .placas .cama { fill: color-mix(in srgb, var(--ink) 6%, transparent); stroke: var(--line); }
 .placas .ll { fill: color-mix(in srgb, var(--green) 45%, transparent); stroke: var(--green); stroke-width: .8; }
 .placas .ll.actual { fill: var(--lima, var(--green)); }
+
+/* ---- llaveros: un llavero o la placa entera en la impresora ---- */
+.modo-vista { position: absolute; left: 12px; top: 12px; z-index: 5; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.modo-vista .seg-modo { grid-template-columns: auto auto; gap: 0; }
+.modo-vista .seg-modo button { min-height: 32px; padding: 4px 12px; border-radius: 0;
+  background: color-mix(in srgb, var(--surface) 86%, transparent); }
+.modo-vista .seg-modo button:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.modo-vista .seg-modo button:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.modo-vista .seg-modo button[aria-pressed="true"] { background: var(--lima, var(--green)); color: var(--lima-ink, #fff); border-color: var(--lima, var(--green)); }
+.placa-nav { display: flex; align-items: center; gap: 6px; font-size: 13px; padding: 3px 4px;
+  background: color-mix(in srgb, var(--surface) 86%, transparent); border: 1px solid var(--line); border-radius: var(--radius); }
+.placa-nav[hidden] { display: none; }
+.placa-nav button { min-height: 0; height: 26px; width: 28px; padding: 0; font-size: 17px; }
+.placas .placa { cursor: pointer; }
+.placas .placa:hover .cama, .placas .placa.vista .cama { stroke: var(--lima, var(--green)); stroke-width: 2; }
+.placas .placa.vista figcaption { color: var(--ink); font-weight: 600; }
+
+/* ---- llaveros: cuántos de cada diseño ---- */
+.disenos table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+.disenos caption { text-align: left; font-weight: 600; padding-bottom: 6px; }
+.disenos th { text-align: left; font-size: 12px; color: var(--muted); font-weight: 500; padding: 2px 6px; }
+.disenos td { padding: 4px 6px; border-top: 1px solid var(--line); vertical-align: middle; }
+.disenos tr.actual td:first-child { box-shadow: inset 3px 0 0 var(--lima, var(--green)); }
+.disenos .link { background: none; border: 0; padding: 0; min-height: 0; color: var(--ink); font: inherit; font-weight: 600; cursor: pointer; text-align: left; }
+.disenos .link:hover { text-decoration: underline; }
+.stepper { display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: var(--radius); }
+.stepper button { min-height: 0; height: 28px; width: 30px; padding: 0; border: 0; background: none; font-size: 17px; }
+.stepper output { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; font-weight: 600; }
+.disenos .dist { color: var(--muted); font-size: 12px; }
+.disenos .pl + .pl::before { content: " · "; }
