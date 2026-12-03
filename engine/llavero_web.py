@@ -30,6 +30,7 @@ def info():
             "fuentes": [{"id": f, "nombre": n} for f, n in lc.FUENTES],
             "colores": [{"id": k, "nombre": n} for k, n in lc.COLORES],
             "impresoras": [{"id": k, "nombre": n, "cama": c} for k, n, c in lc.IMPRESORAS],
+            "densidades": [{"id": k, "nombre": v[2], "grilla_mm": v[0]} for k, v in sorted(lc.DENSIDADES.items())],
             "defecto": dict(lc.DEFECTO),
             "limites": {k: (list(v) if isinstance(v, tuple) else v) for k, v in lc.LIMITES.items()},
             "license": LICENSE_NOTE}
@@ -207,7 +208,7 @@ def export_stl(opts, pieza=None):
 def cotizar(opts):
     """Cada nombre distinto (con su cantidad) medido para el cotizador."""
     o = dict(opts or {})
-    o["calidad"] = o.get("cotizar_calidad", "preview")
+    o["calidad"] = o.get("cotizar_calidad", "borrador")
     r = lc.construir(o)
     oo = r["opciones"]
     piezas = []

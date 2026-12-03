@@ -37,9 +37,14 @@ IMPRESORAS = [("a1mini", "Bambu Lab A1 mini", 180.0), ("bambu", "Bambu Lab A1 / 
               ("otra", "Otra impresora (220 mm)", 220.0)]
 DEFECTO = {"nombres": "Lucas\nSofia", "fuente": "ultra", "alto": 14.0, "largo_max": 85.0, "contorno": 3.0,
            "grosor": 3.0, "relieve": 1.4, "capa_color": 0.6, "agujero": 4.5, "colores": "relieve",
-           "impresora": "a1mini", "separacion": 4.0, "calidad": "preview"}
+           "impresora": "a1mini", "separacion": 4.0, "densidad": 3, "calidad": "normal"}
+# densidad poligonal: (grilla en mm, tolerancia de simplificación en mm, nombre). Más densidad,
+# curvas más lisas (menos facetas en la o, la s…) pero más triángulos y más tiempo por nombre.
+DENSIDADES = {1: (0.14, 0.05, "Baja"), 2: (0.10, 0.035, "Media"), 3: (0.075, 0.022, "Alta"),
+              4: (0.055, 0.014, "Muy alta"), 5: (0.042, 0.009, "Máxima")}
 LIMITES = {"alto": (8.0, 30.0), "largo_max": (40.0, 160.0), "contorno": (1.5, 6.0), "grosor": (2.0, 5.0),
            "relieve": (0.6, 3.0), "capa_color": (0.4, 1.2), "agujero": (3.0, 8.0), "separacion": (2.0, 10.0),
+           "densidad": (1, 5),
            "nombres": 200, "caracteres": 16, "cantidad": 99}
 MARGEN_CAMA = 6.0       # mm libres en el borde de la cama
 LETRA_MIN = 6.0         # mm: más chica, la letra fina no se imprime bien
@@ -114,7 +119,9 @@ def opciones(o):
     o["lista"] = lista
     # en "misma capa" las letras ocupan las últimas capas: nunca más que la mitad del grosor
     o["capa_color"] = min(o["capa_color"], o["grosor"] / 2.0)
-    o["calidad"] = o.get("calidad") if o.get("calidad") in ("preview", "normal") else "preview"
+    o["densidad"] = int(round(_f(o.get("densidad"), DEFECTO["densidad"], *LIMITES["densidad"])))
+    # "borrador" (o el "preview" de antes): la grilla más gruesa, para cotizar rápido
+    o["calidad"] = "borrador" if o.get("calidad") in ("borrador", "preview") else "normal"
     return o
 
 
@@ -221,7 +228,7 @@ def llavero(nombre, o):
     pts = [p for Q in T_polys for p in Q]
     tx0, ty0 = min(p[0] for p in pts), min(p[1] for p in pts)
     tx1, ty1 = max(p[0] for p in pts), max(p[1] for p in pts)
-    res = 0.14 if o["calidad"] == "preview" else 0.09
+    res, eps, _ = DENSIDADES[1 if o["calidad"] == "borrador" else o["densidad"]]
     pad = c + 2 * re_ + 2.0
     g = tc.Grilla(tx0 - pad, ty0 - c - 2.0, tx1 + c + 2.0, ty1 + c + 2.0, res)
     T = g.llenar(T_polys)
@@ -261,7 +268,6 @@ def llavero(nombre, o):
                 Tj[i] = 0
     fB = _suavizar(tc.campo(B, g))
     fT = _suavizar(tc.campo(T, g), 1)
-    eps = 0.03 if o["calidad"] == "normal" else 0.05
     lazos = lambda f, amin: [Q for Q in (tc._simplificar(L, eps) for L in tc.lazos(f, g)) if abs(tc._area(Q)) > amin]
     lB, lT = lazos(fB, 0.1), lazos(fT, 0.04)
     h, r = o["grosor"], o["relieve"]
@@ -342,13 +348,18 @@ def construir(opts, solo=None):
     if achicados:
         avisos.append("Se achicaron para no pasar el largo máximo: %s" % ", ".join("«%s»" % n for n in achicados[:6])
                       + ("…" if len(achicados) > 6 else ""))
+    if o["densidad"] >= 4 and len(lista) > 8 and o["calidad"] != "borrador":
+        avisos.append("Densidad %s con %d nombres distintos: la descarga va a tardar más (cada nombre se "
+                      "calcula más fino)" % (DENSIDADES[o["densidad"]][2].lower(), len(lista)))
     rep = {"nombres": [{"nombre": n, "cantidad": c} for n, c in lista], "total": total, "distintos": len(lista),
            "fuente": o["fuente"], "colores": o["colores"], "impresora": o["impresora"], "cama_mm": cama,
            "alto_mm": o["alto"], "grosor_mm": o["grosor"], "relieve_mm": o["relieve"] if o["colores"] != "ams" else 0,
            "capa_color_mm": round(o["capa_color"], 2) if o["colores"] == "ams" else None,
            "capas_color": int(round(o["capa_color"] / 0.2)) if o["colores"] == "ams" else None,
            "cambio_mm": round(o["grosor"], 2) if o["colores"] == "relieve" else None,
-           "agujero_mm": o["agujero"], "contorno_mm": o["contorno"], "avisos": avisos}
+           "agujero_mm": o["agujero"], "contorno_mm": o["contorno"], "densidad": o["densidad"],
+           "densidad_nombre": DENSIDADES[o["densidad"]][2], "grilla_mm": DENSIDADES[o["densidad"]][0],
+           "avisos": avisos}
     return {"opciones": o, "llaveros": hechos, "reporte": rep, "cama": cama}
 
 

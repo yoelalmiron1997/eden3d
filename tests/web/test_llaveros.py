@@ -55,6 +55,18 @@ def test_llaveros_en_la_web(browser, base_url):
     pg.locator(T % "sel-colores").select_option("uno")
     esperar(pg, b)
     assert pg.evaluate("window.__llaveros.viewer.meshes") == ["LLAVERO"]
+    # densidad poligonal: más triángulos y el reporte la nombra
+    tri = pg.evaluate("window.__llaveros.summary.triangulos")
+    assert pg.locator("#o-densidad").inner_text() == "Alta"
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "sl-densidad").fill("5")
+    esperar(pg, b)
+    assert pg.locator("#o-densidad").inner_text() == "Máxima"
+    assert pg.evaluate("window.__llaveros.summary.triangulos") > tri
+    assert "Máxima" in pg.locator(T % "f-densidad").inner_text()
+    b = pg.evaluate("window.__llaveros.builds")
+    pg.locator(T % "sl-densidad").fill("3")
+    esperar(pg, b)
     # descargas de una tanda chica
     b = pg.evaluate("window.__llaveros.builds")
     pg.locator(T % "inp-nombres").fill("Lucas x2")

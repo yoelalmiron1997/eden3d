@@ -79,7 +79,9 @@ Object.defineProperty(state, "viewer", { get: () => ({
 
 // ------------------------------------------------------------------ opciones
 const SL = { alto: [1, " mm"], largo_max: [0, " mm"], contorno: [1, " mm"], grosor: [1, " mm"], relieve: [1, " mm"],
-  capa_color: [1, " mm"], agujero: [1, " mm"], separacion: [1, " mm"] };
+  capa_color: [1, " mm"], agujero: [1, " mm"], separacion: [1, " mm"], densidad: [0, ""] };
+// densidad poligonal: el motor manda los nombres (Baja … Máxima)
+const DENSIDAD = { 1: "Baja", 2: "Media", 3: "Alta", 4: "Muy alta", 5: "Máxima" };
 
 function opts() {
   const o = { nombres: $("nombres").value, ver: +($("ver").value || 0), fuente: $("fuente").value,
@@ -144,6 +146,7 @@ function showReport(s) {
     ["Letra", `${num(a.letra_mm)} mm de alto${a.achicado ? " (achicada para el largo)" : ""}`, "f-letra"],
     ...colores(s),
     ["Agujero", `Ø ${num(s.agujero_mm)} mm`, "f-agujero", "minor"],
+    ["Densidad", `${esc(s.densidad_nombre)} · ${Number(s.triangulos).toLocaleString("es-AR")} triángulos`, "f-densidad", "minor"],
     ["Cálculo", `${s.seconds} s`, "f-tiempo", "minor"],
   ] : [];
   $("facts").innerHTML = facts.map(([k, v, t, c]) => `<div class="${c || ""}"><dt>${k}</dt><dd data-testid="${t}">${v}</dd></div>`).join("");
@@ -261,6 +264,7 @@ function ui() {
 
 function sliderText(k) {
   const [d, u] = SL[k];
+  if (k === "densidad") return DENSIDAD[$(k).value] || $(k).value;
   return num($(k).value, d) + u;
 }
 
@@ -279,6 +283,7 @@ async function main() {
     $("colores").value = I.defecto.colores;
     $("impresora").innerHTML = opcion(I.impresoras);
     $("impresora").value = I.defecto.impresora;
+    for (const d of I.densidades || []) DENSIDAD[d.id] = d.nombre;
     for (const id of ["fuente", "colores", "impresora"]) $(id).disabled = false;
     ui();
     $("engine-v").textContent = I.motor;
