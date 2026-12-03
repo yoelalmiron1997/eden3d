@@ -51,6 +51,10 @@ FUENTES = [
      "Impallari Type"),
     ("parisienne", "Parisienne", "parisienne-latin-400-normal.woff", "OFL-1.1", "Astigmatic"),
     ("alex_brush", "Alex Brush", "alex-brush-latin-400-normal.woff", "OFL-1.1", "Robert Leuschke"),
+    # serif gruesas (estilo Clarendon) para los llaveros con nombre
+    ("ultra", "Ultra (serif gruesa)", "ultra-latin-400-normal.woff", "Apache-2.0", "Astigmatic"),
+    ("alfa_slab_one", "Alfa Slab One (slab)", "alfa-slab-one-latin-400-normal.woff", "OFL-1.1", "José María Solé"),
+    ("bree_serif", "Bree Serif", "bree-serif-latin-400-normal.woff", "OFL-1.1", "TypeTogether"),
 ]
 
 CHARS = (" !\"#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[\\]^_`"
@@ -161,9 +165,12 @@ def convertir(path, fid, nombre, licencia, autor):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--origen", required=True)
+    ap.add_argument("--solo", nargs="*", help="convertir sólo estas (ids)")
     a = ap.parse_args()
     os.makedirs(DEST, exist_ok=True)
     for fid, nombre, arch, lic, autor in FUENTES:
+        if a.solo and fid not in a.solo:
+            continue
         path = None
         for raiz, _, files in os.walk(a.origen):
             if arch in files:

@@ -74,6 +74,15 @@ export const HERRAMIENTAS = [
     testImagen: "tool-imagen-banda", foco: "50% 40%",
     etiqueta: { icono: "destello", texto: "Nuevo" }, rubros: [{ icono: "lapiz", texto: "Personalización" }, { icono: "birrete", texto: "Egresados" }],
   },
+  {
+    id: "llaveros", ruta: "llaveros.html", modal: "llaveros-modal", categoria: "personalizacion",
+    nombre: "Llaveros con nombre", corto: "Llaveros con nombre",
+    descripcion: "Escribí la lista de nombres con su cantidad y bajá todos los llaveros acomodados en la cama.",
+    imagen: "assets/herramientas/miniaturas/llaveros_600.webp", imagen2x: "assets/herramientas/miniaturas/llaveros.webp",
+    alt: "Llavero impreso en 3D, azul, con el nombre Lucas en letras blancas en relieve y borde blanco, con su argolla, sobre una mesa de madera",
+    testImagen: "tool-imagen-llaveros", foco: "50% 50%",
+    etiqueta: { icono: "destello", texto: "Nuevo" }, rubros: [{ icono: "lapiz", texto: "Personalización" }, { icono: "cubo", texto: "Por cantidad" }],
+  },
 ];
 
 export const REDES = [
