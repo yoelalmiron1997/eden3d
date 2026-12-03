@@ -720,7 +720,7 @@ def test_inicio_celular_y_tablet(browser, base_url):
                             "try { localStorage.setItem('tb-popup-macetas', '1') } catch (e) {}")
         page = ctx.new_page()
         page.goto(base_url)
-        page.wait_for_function("document.querySelectorAll('.tb-card').length === 7")
+        page.wait_for_function("document.querySelectorAll('.tb-card').length === 8")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), w
         assert page.evaluate("getComputedStyle(document.querySelector('.tb-iso-hero')).animationName") == "none"
         menu = page.locator("#tb-menu")
