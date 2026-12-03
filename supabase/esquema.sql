@@ -179,3 +179,125 @@ create trigger limite_feedback before insert on public.feedback
 drop trigger if exists limite_feedback on public.feedback_respuestas;
 create trigger limite_feedback before insert on public.feedback_respuestas
   for each row execute function public.limite_feedback();
+
+-- ===========================================================================
+-- PLANES: DESCARGAS POR DÍA (gratis) Y COLECCIONES (Premium)
+-- Gratis: hasta 5 archivos por día en cada herramienta (el día de Argentina: se renueva
+-- a las 00:00). Premium (pro) y admin: sin límite. El registro sólo lo escribe la función
+-- (sin políticas de insert/delete), así que la web no lo puede borrar ni falsear.
+-- ===========================================================================
+create or replace function public.es_premium()
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.perfiles where id = auth.uid() and rol in ('pro', 'admin'));
+$$;
+
+create or replace function public.herramienta_valida(h text)
+returns boolean language sql immutable as $$
+  select h in ('macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo', 'banda', 'llaveros');
+$$;
+
+create or replace function public.hoy_ar()
+returns date language sql stable as $$
+  select (now() at time zone 'America/Argentina/Buenos_Aires')::date;
+$$;
+
+create table if not exists public.descargas (
+  autor uuid not null references auth.users (id) on delete cascade,
+  herramienta text not null,
+  dia date not null,
+  creado timestamptz not null default now()
+);
+create index if not exists descargas_autor_dia on public.descargas (autor, herramienta, dia);
+alter table public.descargas enable row level security;
+drop policy if exists "descargas: cada uno ve las suyas" on public.descargas;
+create policy "descargas: cada uno ve las suyas" on public.descargas
+  for select to authenticated using (autor = auth.uid());
+
+-- cuántas lleva hoy en esa herramienta y su límite (null = sin límite)
+create or replace function public.cupo_descarga(h text)
+returns json language plpgsql stable security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'sin_cuenta' using errcode = 'P0001'; end if;
+  if not public.herramienta_valida(h) then raise exception 'herramienta_invalida' using errcode = 'P0001'; end if;
+  select count(*) into n from public.descargas where autor = auth.uid() and herramienta = h and dia = public.hoy_ar();
+  return json_build_object('usadas', n, 'limite', case when public.es_premium() then null else 5 end);
+end $$;
+
+-- anota una descarga; con la cuenta gratis, la sexta del día en esa herramienta no se anota
+create or replace function public.registrar_descarga(h text)
+returns json language plpgsql volatile security definer set search_path = public as $$
+declare n int;
+begin
+  if auth.uid() is null then raise exception 'sin_cuenta' using errcode = 'P0001'; end if;
+  if not public.herramienta_valida(h) then raise exception 'herramienta_invalida' using errcode = 'P0001'; end if;
+  -- una cuenta a la vez (dos pestañas descargando juntas no se pasan del límite)
+  perform pg_advisory_xact_lock(hashtext('descargas:' || auth.uid()::text));
+  select count(*) into n from public.descargas where autor = auth.uid() and herramienta = h and dia = public.hoy_ar();
+  if not public.es_premium() and n >= 5 then
+    raise exception 'limite_descargas' using errcode = 'P0001';
+  end if;
+  insert into public.descargas (autor, herramienta, dia) values (auth.uid(), h, public.hoy_ar());
+  delete from public.descargas where dia < public.hoy_ar() - 40;
+  return json_build_object('usadas', n + 1, 'limite', case when public.es_premium() then null else 5 end);
+end $$;
+
+revoke all on function public.cupo_descarga(text) from public, anon;
+revoke all on function public.registrar_descarga(text) from public, anon;
+grant execute on function public.cupo_descarga(text) to authenticated;
+grant execute on function public.registrar_descarga(text) to authenticated;
+
+-- Colecciones (Premium): cada cuenta guarda hasta 5 diseños por herramienta (los valores
+-- del generador, un nombre y una miniatura). Guardar es sólo Premium; ver y borrar los
+-- propios se puede siempre (si alguien deja Premium, no pierde lo que guardó).
+create table if not exists public.disenos (
+  id bigint generated always as identity primary key,
+  autor uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  herramienta text not null check (public.herramienta_valida(herramienta)),
+  nombre text not null check (char_length(nombre) between 1 and 60),
+  datos jsonb not null check (octet_length(datos::text) <= 65536),
+  miniatura text not null default '' check (char_length(miniatura) <= 120000),
+  creado timestamptz not null default now()
+);
+create index if not exists disenos_autor on public.disenos (autor, herramienta, creado desc);
+alter table public.disenos enable row level security;
+
+drop policy if exists "disenos: cada uno ve los suyos" on public.disenos;
+create policy "disenos: cada uno ve los suyos" on public.disenos
+  for select to authenticated using (autor = auth.uid());
+drop policy if exists "disenos: guarda el premium" on public.disenos;
+create policy "disenos: guarda el premium" on public.disenos
+  for insert to authenticated with check (autor = auth.uid() and public.es_premium());
+drop policy if exists "disenos: renombra el premium" on public.disenos;
+create policy "disenos: renombra el premium" on public.disenos
+  for update to authenticated using (autor = auth.uid() and public.es_premium())
+  with check (autor = auth.uid() and public.es_premium());
+drop policy if exists "disenos: cada uno borra los suyos" on public.disenos;
+create policy "disenos: cada uno borra los suyos" on public.disenos
+  for delete to authenticated using (autor = auth.uid());
+
+create or replace function public.limite_disenos()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  new.creado := now();
+  perform pg_advisory_xact_lock(hashtext('disenos:' || new.autor::text));
+  select count(*) into n from public.disenos where autor = new.autor and herramienta = new.herramienta;
+  if n >= 5 then
+    raise exception 'limite_disenos' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists limite_disenos on public.disenos;
+create trigger limite_disenos before insert on public.disenos
+  for each row execute function public.limite_disenos();
+-- al renombrar no se cambia de dueño, de herramienta ni de fecha
+create or replace function public.disenos_fijos()
+returns trigger language plpgsql as $$
+begin
+  new.autor := old.autor; new.herramienta := old.herramienta; new.creado := old.creado;
+  return new;
+end $$;
+drop trigger if exists disenos_fijos on public.disenos;
+create trigger disenos_fijos before update on public.disenos
+  for each row execute function public.disenos_fijos();

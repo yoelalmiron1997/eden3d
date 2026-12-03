@@ -4,7 +4,9 @@
 // de comprobar la cuenta, y el motor del navegador ya no trae el código para exportar.
 // Sin servidor (GitHub Pages, tests locales) todo sigue generándose en el navegador.
 import { API } from "./config.js";
-import { conexion } from "./auth.js";
+import { conexion, snapshot } from "./auth.js";
+import { conCupo, cupo, registrarDescarga, avisarCupo, LimiteError, LIMITE_DIARIO } from "./planes.js";
+import { avisarLimite } from "./premium.js";
 
 export const hayServidor = () => !!(API && API.url);
 
@@ -39,7 +41,13 @@ async function pedir(ruta, cuerpo) {
   if (!r.ok) {
     let msg = "El servidor no pudo generar el archivo (" + r.status + ").";
     try { const j = await r.json(); if (j.error) msg = j.error; } catch { /* sin json */ }
+    if (r.status === 429 && /descargas de hoy/.test(msg)) throw new LimiteError(msg);
     throw new Error(msg);
+  }
+  const xc = r.headers.get("X-Cupo");              // "usadas/limite" (sin límite: "usadas/")
+  if (xc && cuerpo.herramienta) {
+    const [u, l] = xc.split("/");
+    avisarCupo(cuerpo.herramienta, { usadas: +u, limite: l === "" ? null : +l });
   }
   const disp = r.headers.get("Content-Disposition") || "";
   const m = /filename\*=UTF-8''([^;]+)/.exec(disp) || /filename="([^"]+)"/.exec(disp);
@@ -49,11 +57,31 @@ async function pedir(ruta, cuerpo) {
 
 // archivo para imprimir: con servidor lo pide; si no, lo arma el worker de la página
 // (call = la función de mensajes del worker; args = { opts, pieza, archivos? })
+// Plan gratis: 5 archivos por día en cada herramienta (Premium sin límite). Con servidor el
+// cupo lo controla el servidor; sin servidor, la página lo pide a la base antes de armar el
+// archivo y lo anota cuando salió bien. Al pasarse, se explica el plan y se corta la descarga.
 export async function exportar(herramienta, kind, args, call) {
-  if (!hayServidor()) return call(kind, { opts: args.opts, pieza: args.pieza, part: args.pieza });
-  const archivos = {};
-  for (const [k, v] of Object.entries(args.archivos || {})) if (v) archivos[k] = b64(v);
-  return pedir("/descargar", { herramienta, formato: kind, opts: args.opts, pieza: args.pieza || null, archivos });
+  try {
+    if (!hayServidor()) {
+      const limitar = conCupo() && !snapshot().perms.premium;
+      if (limitar) {
+        const c = await cupo(herramienta);
+        if (c.limite !== null && c.usadas >= c.limite) throw new LimiteError();
+      }
+      const r = await call(kind, { opts: args.opts, pieza: args.pieza, part: args.pieza });
+      if (conCupo()) avisarCupo(herramienta, await registrarDescarga(herramienta));
+      return r;
+    }
+    const archivos = {};
+    for (const [k, v] of Object.entries(args.archivos || {})) if (v) archivos[k] = b64(v);
+    return await pedir("/descargar", { herramienta, formato: kind, opts: args.opts, pieza: args.pieza || null, archivos });
+  } catch (e) {
+    if (e && e.limite) {
+      avisarCupo(herramienta, { usadas: LIMITE_DIARIO, limite: LIMITE_DIARIO });
+      avisarLimite(snapshot());
+    }
+    throw e;
+  }
 }
 
 // PDF de consideraciones de impresión (chapita, banda, mate, topper, sopa, trofeo)

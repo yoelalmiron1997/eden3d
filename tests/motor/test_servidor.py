@@ -123,6 +123,27 @@ def test_pdf_solo_con_pro(api):
     assert c == 200 and b.startswith(b"%PDF") and h["X-Paginas"] == "1"
 
 
+@pytest.mark.spec("PLN-001")
+def test_cinco_descargas_por_dia_con_la_cuenta_gratis(api):
+    pedido = {"herramienta": "llaveros", "formato": "stl", "opts": {"nombres": "Leo", "densidad": 1}}
+    for i in range(1, 6):
+        c, h, b = post(api, "/descargar", pedido, "tok-gratis2")
+        assert c == 200, b[:200]
+        assert h["X-Cupo"] == "%d/5" % i
+    c, _, b = post(api, "/descargar", pedido, "tok-gratis2")
+    assert c == 429 and "5 descargas de hoy" in json.loads(b)["error"]
+    # otra herramienta tiene su propio cupo
+    assert post(api, "/descargar", CHAPITA, "tok-gratis2")[0] == 200
+    # un error del motor no gasta una descarga
+    c, h, _ = post(api, "/descargar", {"herramienta": "mate", "formato": "stl", "opts": {"inserto": "propio"}}, "tok-gratis2")
+    assert c == 422
+    assert post(api, "/descargar", {"herramienta": "mate", "formato": "stl", "opts": {}}, "tok-gratis2")[1]["X-Cupo"] == "1/5"
+    # Premium: sin límite
+    for _ in range(6):
+        c, h, _ = post(api, "/descargar", pedido, "tok-pro")
+        assert c == 200 and h["X-Cupo"].endswith("/")
+
+
 @pytest.mark.spec("CUE-012")
 def test_un_pedido_a_la_vez_por_cuenta(api):
     res = []
