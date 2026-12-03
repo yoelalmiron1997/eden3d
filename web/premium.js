@@ -18,10 +18,10 @@ function dialogo() {
       <h2>Premium <span class="badge-pro">Pro</span></h2>
       <p id="premium-que"></p>
       <ul class="tm-list">
-        <li>Render de tus piezas para mandarle al cliente</li>
-        <li>PDF con las consideraciones de impresión</li>
+        <li>Descargas sin límite (gratis: 5 archivos por día en cada herramienta)</li>
+        <li>Tu colección: guardás hasta 5 diseños por herramienta y los volvés a abrir cuando quieras</li>
+        <li>Render de tus piezas y PDF con las consideraciones de impresión</li>
         <li>Sin marca de agua y actualizaciones más directas</li>
-        <li>Colecciones preseteadas (próximamente)</li>
       </ul>
       <div class="tm-actions">
         <a class="btn primary" href="${INSTAGRAM}" target="_blank" rel="noopener noreferrer" data-testid="premium-quiero">Quiero Premium</a>
@@ -36,9 +36,9 @@ function dialogo() {
   return dlg;
 }
 
-export function pedirPremium(que, auth) {
+export function pedirPremium(que, auth, texto = null) {
   const d = dialogo();
-  d.querySelector("#premium-que").textContent = `${que} es parte del plan Premium para la comunidad.`;
+  d.querySelector("#premium-que").textContent = texto || `${que} es parte del plan Premium para la comunidad.`;
   d.querySelector("#premium-login").hidden = !!(auth && auth.user);
   d.showModal();
 }
@@ -60,4 +60,9 @@ export function botonesPremium(estado, botones) {
   onAuth((a) => {
     for (const b of botones) if (b.el) b.el.querySelector(".badge-pro").hidden = !!a.perms.premium;
   });
+}
+
+// la cuenta gratis llegó a las descargas del día en esta herramienta
+export function avisarLimite(auth) {
+  pedirPremium("", auth, "Llegaste a las 5 descargas de hoy en esta herramienta. Con la cuenta gratis se renuevan a las 00:00; con Premium descargás sin límite.");
 }

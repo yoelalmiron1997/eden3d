@@ -18,6 +18,9 @@
 //     viewer,                                          // para el botón "Inicio" de la cámara
 //   });
 
+import { montarColecciones } from "./colecciones.js";
+import { montarCupo, herramientaDeLaPagina } from "./planes.js";
+
 const MAX_PASOS = 100;
 
 export function montarHistorial({ controles, extra = null, refrescar = () => {}, generar, version, ocupado, viewer }) {
@@ -154,8 +157,23 @@ export function montarHistorial({ controles, extra = null, refrescar = () => {},
     else deshacer();
   });
 
+  // ---------------------------------------------------------------- planes: colección y cupo del día
+  // abrir un diseño guardado es un paso más del historial (se puede deshacer)
+  const abrirDiseno = (datos) => {
+    const paso = { c: (datos && datos.c) || {}, x: datos && "x" in datos ? datos.x : null };
+    paso.clave = JSON.stringify([paso.c, paso.x]);
+    pila = pila.slice(0, pos + 1);
+    pila.push(paso);
+    pos = pila.length - 1;
+    aplicar(paso);
+  };
+  const herramienta = herramientaDeLaPagina();
+  const coleccion = montarColecciones({ herramienta, viewer, barra: bar, abrir: abrirDiseno,
+    capturar: () => { const p = capturar(); return { c: p.c, x: p.x }; } });
+  montarCupo(herramienta);
+
   return {
-    deshacer, rehacer, deCero,
+    deshacer, rehacer, deCero, coleccion,
     get pasos() { return pila.length; },
     get posicion() { return pos; },
     get origen() { return origen; },

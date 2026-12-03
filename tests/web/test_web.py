@@ -663,7 +663,7 @@ def open_css():
     return open(os.path.join(os.path.dirname(__file__), "..", "..", "web", "home.css"), encoding="utf-8").read()
 
 
-@pytest.mark.spec("WEB-014")
+@pytest.mark.spec("WEB-014", "PLN-003")
 def test_inicio_catalogo_buscador_y_filtros(browser, base_url):
     page = open_app(browser, base_url, path="", role="visitante")
     page.evaluate("try { localStorage.setItem('tb-popup-macetas', '1') } catch (e) {}")
@@ -693,8 +693,11 @@ def test_inicio_catalogo_buscador_y_filtros(browser, base_url):
     assert page.locator(T % "plan-premium").is_visible()
     premium = page.locator(T % "plan-premium").inner_text().lower()
     assert "actualizaciones más directas" in premium and "sin marca de agua" in premium
-    assert "render y pdf con consideraciones" in premium and "colecciones preseteadas" in premium
-    assert "sin render ni pdf" in page.locator(T % "plan-gratis").inner_text().lower()
+    assert "render y pdf con consideraciones" in premium and "descargas sin límite" in premium
+    assert "hasta 5 diseños por herramienta" in premium
+    gratis = page.locator(T % "plan-gratis").inner_text().lower()
+    assert "sin render ni pdf" in gratis and "5 descargas por día en cada herramienta" in gratis
+    assert "sin colección" in gratis
     assert page.locator(T % "plan-premium-cta").get_attribute("href") == "https://www.instagram.com/tecnobearr/"
     cta = page.locator(T % "plan-gratis-cta")
     assert "crear cuenta gratis" in cta.inner_text().lower()

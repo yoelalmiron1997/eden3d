@@ -1,0 +1,43 @@
+area: Planes (gratis y Premium)
+prefijo: PLN
+specs:
+  - id: PLN-001
+    titulo: Gratis, 5 descargas por día en cada herramienta; Premium sin límite
+    descripcion: >
+      Con la cuenta gratis se bajan hasta 5 archivos (3MF o STL) por día en cada generador; el
+      día es el de Argentina y se renueva a las 00:00. Premium (y admin) descarga sin límite.
+      La cuenta la lleva la base (Supabase), no la página, así que no se saltea desde el navegador.
+    criterio: >
+      La sexta descarga del día en la misma herramienta se rechaza con un mensaje en español y
+      abre el aviso de Premium; otra herramienta tiene su propio cupo; un error del motor no
+      gasta una descarga; con servidor, el servidor pide el cupo antes de armar el archivo y lo
+      anota cuando salió bien; el registro no se puede escribir ni borrar desde la web; debajo
+      de los botones de descarga se ve cuántas quedan hoy (Premium: "sin límite").
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: PLN-002
+    titulo: Colección de diseños (Premium), hasta 5 por herramienta
+    descripcion: >
+      Con Premium, el botón "Colección" del visor guarda el diseño actual (los valores del
+      generador, un nombre y una miniatura) y lo vuelve a abrir; hasta 5 diseños por
+      herramienta. Con la cuenta gratis el botón muestra "Pro" y explica el plan.
+    criterio: >
+      La base sólo deja guardar a Premium y como máximo 5 por herramienta y cuenta; cada uno
+      ve y borra sólo los suyos (si deja Premium, los sigue viendo y borrando); abrir un diseño
+      restaura los controles, arma el modelo y se puede deshacer.
+    prioridad: alta
+    nivel: web
+    estado: activa
+  - id: PLN-003
+    titulo: Los planes explicados en el inicio
+    descripcion: >
+      La sección de planes del inicio y el aviso de Premium dicen lo mismo: gratis 5
+      descargas por día en cada herramienta y sin colección; Premium sin límite y con
+      colección de hasta 5 diseños por herramienta.
+    criterio: >
+      El plan gratis nombra las 5 descargas por día por herramienta y que no tiene colección;
+      Premium nombra descargas sin límite y la colección de hasta 5 diseños por herramienta.
+    prioridad: media
+    nivel: web
+    estado: activa

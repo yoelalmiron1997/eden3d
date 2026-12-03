@@ -7,6 +7,7 @@ La vista previa se sigue calculando en el navegador, pero los archivos para impr
 (3MF / STL) y los PDF salen de acá, después de comprobar la cuenta en Supabase:
 
     POST /api/descargar   cuenta gratis o Pro    → 3MF / STL / ZIP
+                          (gratis: 5 archivos por día en cada herramienta; Pro sin límite)
     POST /api/pdf         sólo Pro o admin       → PDF (consideraciones o guía)
     GET  /api/salud                               → "ok"
 
@@ -115,6 +116,41 @@ def cuenta(token):
     return uid, rol
 
 
+LIMITE_MSG = ("Llegaste a las 5 descargas de hoy en esta herramienta. Con Premium descargás sin límite; "
+              "con la cuenta gratis se renuevan a las 00:00.")
+
+
+def _rpc(funcion, args, token):
+    """Una función de la base (cupo_descarga / registrar_descarga) con el token de la persona:
+    la base sabe quién es (auth.uid()) y lleva la cuenta del día, así que no se puede falsear."""
+    req = urllib.request.Request(SUPABASE_URL + "/rest/v1/rpc/" + funcion, data=json.dumps(args).encode(),
+                                 method="POST", headers={"apikey": SUPABASE_ANON_KEY, "Authorization": "Bearer " + token,
+                                                         "Content-Type": "application/json", "Accept": "application/json"})
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        try:
+            msg = json.loads(e.read().decode("utf-8")).get("message", "")
+        except (ValueError, AttributeError):
+            msg = ""
+        if "limite_descargas" in msg:
+            raise Error(429, LIMITE_MSG)
+        if e.code in (401, 403):
+            raise Error(401, "Tu sesión venció: volvé a ingresar.")
+        raise Error(502, "No se pudo comprobar tu cuenta. Probá de nuevo en un rato.")
+    except (urllib.error.URLError, TimeoutError, ValueError):
+        raise Error(502, "No se pudo comprobar tu cuenta. Probá de nuevo en un rato.")
+
+
+def cupo(herramienta, token):
+    """Antes de armar el archivo: si la cuenta gratis ya usó las 5 de hoy, ni se arma."""
+    c = _rpc("cupo_descarga", {"h": herramienta}, token)
+    if isinstance(c, dict) and c.get("limite") is not None and c.get("usadas", 0) >= c["limite"]:
+        raise Error(429, LIMITE_MSG)
+    return c
+
+
 # ------------------------------------------------------------------ límites por cuenta
 _uso = {}
 _ocupados = set()
@@ -127,6 +163,8 @@ class Turno:
     def __init__(self, uid, rol, tipo):
         self.uid, self.libre = uid, "sin_limite" in ROLES[rol]
         self.tipo = tipo
+        # Premium descarga sin límite: sólo queda "un pedido a la vez" (el cupo diario lo lleva la base)
+        self.sin_tope = self.libre or (tipo == "descargar" and "premium" in ROLES[rol])
 
     def __enter__(self):
         if self.libre:
@@ -136,7 +174,7 @@ class Turno:
             if self.uid in _ocupados:
                 raise Error(429, "Ya estamos armando otro archivo tuyo: esperá a que termine.")
             hist = [t for t in _uso.get((self.uid, self.tipo), []) if t > ahora - 3600]
-            if len(hist) >= POR_HORA[self.tipo]:
+            if not self.sin_tope and len(hist) >= POR_HORA[self.tipo]:
                 raise Error(429, "Llegaste al máximo de descargas por hora. Probá de nuevo en un rato.")
             hist.append(ahora)
             _uso[(self.uid, self.tipo)] = hist
@@ -345,11 +383,21 @@ class Manejador(BaseHTTPRequestHandler):
             if not isinstance(cuerpo, dict):
                 raise Error(400, "Pedido inválido.")
             auth = self.headers.get("Authorization", "")
-            uid, rol = cuenta(auth[7:].strip() if auth.lower().startswith("bearer ") else "")
+            token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+            uid, rol = cuenta(token)
             if ruta == "/descargar":
+                h = cuerpo.get("herramienta")
+                if h not in MODULOS:
+                    raise Error(400, "Pedido inválido.")
                 with Turno(uid, rol, "descargar"):
+                    cupo(h, token)
                     nombre, datos = descargar(cuerpo, rol)
-                return self._archivo(nombre, datos)
+                    # se anota cuando el archivo salió bien (un error del motor no gasta una descarga)
+                    c = _rpc("registrar_descarga", {"h": h}, token)
+                extra = {"Access-Control-Expose-Headers": "X-Cupo"}
+                if isinstance(c, dict):
+                    extra["X-Cupo"] = "%s/%s" % (c.get("usadas", ""), "" if c.get("limite") is None else c["limite"])
+                return self._archivo(nombre, datos, extra)
             if "premium" not in ROLES[rol]:
                 raise Error(403, "El PDF es parte del plan Premium.")
             with Turno(uid, rol, "pdf"):
