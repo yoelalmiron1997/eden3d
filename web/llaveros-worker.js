@@ -35,8 +35,8 @@ function bytesOf(proxy) {
   }
 }
 
-function build(opts) {
-  const res = api.build(py.toPy(opts));
+function build(opts, fn = "build") {
+  const res = api[fn](py.toPy(opts));
   try {
     const sp = res.get("summary");
     const summary = sp.toJs({ dict_converter: Object.fromEntries });
@@ -45,7 +45,7 @@ function build(opts) {
     const pl = res.get("parts");
     for (let i = 0; i < pl.length; i++) {
       const p = pl.get(i);
-      parts.push({ name: p.get("name"), positions: bytesOf(p.get("positions")), indices: bytesOf(p.get("indices")) });
+      parts.push({ name: p.get("name"), k: p.get("k"), positions: bytesOf(p.get("positions")), indices: bytesOf(p.get("indices")) });
       p.destroy();
     }
     pl.destroy();
@@ -76,6 +76,10 @@ self.onmessage = async (ev) => {
     } else if (type === "build") {
       await fuentesDe(opts);
       const r = build(opts);
+      self.postMessage({ id, ok: true, result: r }, r.parts.flatMap((p) => [p.positions, p.indices]));
+    } else if (type === "placa") {             // la placa entera en la impresora
+      await fuentesDe(opts);
+      const r = build(opts, "build_placa");
       self.postMessage({ id, ok: true, result: r }, r.parts.flatMap((p) => [p.positions, p.indices]));
     } else if (type === "cotizar") {           // piezas para imprimir medidas (cotizador.js)
       await fuentesDe(opts);

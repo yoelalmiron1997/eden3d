@@ -10,6 +10,7 @@ import { montarHistorial } from "./historial.js";
 import { botonesPremium } from "./premium.js";
 import { exportar } from "./servidor.js";
 import { Viewer, SCENES } from "./viewer.js";
+import { buildImpresora } from "./impresora3d.js";
 import { mountAccount, openLogin } from "./auth-ui.js";
 import { onAuth } from "./auth.js";
 
@@ -19,7 +20,7 @@ const num = (v, d = 1) => (+v).toFixed(d).replace(".", ",");
 
 // estado visible para los tests e2e (window.__llaveros)
 const state = { ready: false, busy: false, info: null, summary: null, parts: [], builds: 0, errors: [],
-  auth: null, scene: "estudio" };
+  auth: null, scene: "estudio", modo: "llavero", placa: 0, placaVista: null };
 window.__llaveros = state;
 
 // ------------------------------------------------------------------ worker
@@ -121,13 +122,44 @@ function placasSvg(s) {
   const P = s.placas || [], L = s.cama_mm || 180, lado = 150;
   if (!P.length) return "";
   const k = lado / L;
-  const dib = (placa, n) => `<figure class="placa" data-testid="placa-${n + 1}"><svg viewBox="0 0 ${lado} ${lado}" width="${lado}" height="${lado}" role="img"
+  const dib = (placa, n) => `<figure class="placa${state.modo === "placa" && n === state.placa ? " vista" : ""}" data-testid="placa-${n + 1}"
+      data-placa="${n}" tabindex="0" role="button" title="Ver la placa ${n + 1} en la impresora"><svg viewBox="0 0 ${lado} ${lado}" width="${lado}" height="${lado}" role="img"
       aria-label="Placa ${n + 1}: ${placa.length} llaveros"><rect x="0.5" y="0.5" width="${lado - 1}" height="${lado - 1}" rx="6" class="cama"/>
       ${placa.map((e) => `<rect x="${((e.x - e.w / 2) * k).toFixed(1)}" y="${((L - e.y - e.h / 2) * k).toFixed(1)}" width="${(e.w * k).toFixed(1)}"
         height="${(e.h * k).toFixed(1)}" rx="2" class="${e.k === s.ver ? "ll actual" : "ll"}"><title>${esc(e.nombre)}</title></rect>`).join("")}</svg>
       <figcaption>Placa ${n + 1} · ${placa.length}</figcaption></figure>`;
   const max = 4;
   return P.slice(0, max).map(dib).join("") + (P.length > max ? `<p class="hint small">y ${P.length - max} placa(s) más</p>` : "");
+}
+
+// cuántos se hacen de cada diseño (nombre) y en qué placa va cada copia; − / + cambia la cantidad
+function disenosHtml(s) {
+  const P = s.placas.length;
+  const filas = (s.por_nombre || []).map((d, k) => {
+    const dist = P > 1 ? d.placas.map((c, i) => c ? `<span class="pl">P${i + 1}: ${c}</span>` : "").join("") : "";
+    return `<tr data-k="${k}" class="${k === s.ver ? "actual" : ""}">
+      <td><button type="button" class="link ver-diseno" data-k="${k}" title="Ver «${esc(d.nombre)}» en 3D">${esc(d.nombre)}</button></td>
+      <td class="cant"><span class="stepper"><button type="button" data-k="${k}" data-d="-1" aria-label="Uno menos de ${esc(d.nombre)}"
+        data-testid="menos-${k}" ${d.cantidad <= 1 ? "disabled" : ""}>−</button><output data-testid="cant-${k}">${d.cantidad}</output><button
+        type="button" data-k="${k}" data-d="1" aria-label="Uno más de ${esc(d.nombre)}" data-testid="mas-${k}">+</button></span></td>
+      <td class="dist">${dist}</td></tr>`;
+  }).join("");
+  return `<table><caption>Por diseño · ${s.total} llavero${s.total === 1 ? "" : "s"} en ${P} placa${P === 1 ? "" : "s"}</caption>
+    <thead><tr><th>Nombre</th><th>Cantidad</th><th>${P > 1 ? "Placas" : ""}</th></tr></thead><tbody>${filas}</tbody></table>`;
+}
+
+// la lista del texto con una cantidad cambiada (se reescribe un nombre por renglón)
+function cambiarCantidad(k, delta) {
+  if (!state.summary?.valid) return;
+  // se parte de lo que ya se tocó (varios clics antes de que el motor termine suman todos)
+  const lista = state.cantidades || (state.cantidades = state.summary.nombres.map((n) => ({ ...n })));
+  lista[k].cantidad = Math.max(1, Math.min(99, lista[k].cantidad + delta));
+  $("nombres").value = lista.map((n) => n.cantidad > 1 ? `${n.nombre} x${n.cantidad}` : n.nombre).join("\n");
+  // se ve al instante; el motor recalcula un momento después (varios toques seguidos, un solo cálculo)
+  const out = document.querySelector(`[data-testid=cant-${k}]`);
+  if (out) out.textContent = lista[k].cantidad;
+  clearTimeout(tTexto);
+  tTexto = setTimeout(build, 450);
 }
 
 function colores(s) {
@@ -151,6 +183,8 @@ function showReport(s) {
   ] : [];
   $("facts").innerHTML = facts.map(([k, v, t, c]) => `<div class="${c || ""}"><dt>${k}</dt><dd data-testid="${t}">${v}</dd></div>`).join("");
   $("placas").innerHTML = s.valid ? placasSvg(s) : "";
+  $("disenos").innerHTML = s.valid ? disenosHtml(s) : "";
+  state.cantidades = null;
   $("warnings").innerHTML = [...(s.errors || []).map((e) => `<li class="err">${esc(e)}</li>`),
     ...(s.warnings || []).map((w) => `<li>${esc(w)}</li>`)].join("");
   $("conteo").textContent = s.valid
@@ -171,11 +205,13 @@ async function build() {
     showReport(r.summary);
     if (r.summary.valid) {
       pintarVer(r.summary);
-      viewer.showModel(r.parts, null, false);
+      state.placa = Math.min(state.placa, r.summary.placas.length - 1);
+      if (state.modo === "placa") await mostrarPlaca(o);
+      else viewer.showModel(r.parts, null, false);
       viewer.mats.LLAVERO.color.set($("color").value);
       viewer.mats.LETRAS.color.set($("color-letras").value);
       const marco = r.summary.actual.nombre + "|" + o.alto + "|" + o.largo_max;
-      if (marco !== state.marco) { viewer.fit(); state.marco = marco; }
+      if (state.modo === "llavero" && marco !== state.marco) { viewer.fit(); state.marco = marco; }
       state.builtOpts = o;
     }
     state.builds++;
@@ -188,6 +224,76 @@ async function build() {
     setBusy(false);
   }
   if (pendingBuild) { pendingBuild = false; build(); }
+}
+
+// ------------------------------------------------------------------ la placa en la impresora
+const impresoras = {};
+async function mostrarPlaca(o) {
+  setBusy(true, `Armando la placa ${state.placa + 1}…`);
+  const r = await call("placa", { opts: { ...(o || opts()), placa: state.placa } });
+  const s = r.summary;
+  if (!s.valid) return;
+  const cama = s.cama_mm;
+  viewer.model.clear();
+  const imp = impresoras[cama] || (impresoras[cama] = buildImpresora(cama));
+  viewer.model.add(imp);
+  const geoms = {};
+  for (const p of r.parts) (geoms[p.k] || (geoms[p.k] = [])).push(p);
+  const m = new THREE.Matrix4();
+  let tris = 0;
+  for (const [k, partes] of Object.entries(geoms)) {
+    const copias = s.instancias.filter((e) => e.k === +k);
+    for (const p of partes) {
+      const mesh = new THREE.InstancedMesh(viewer.geom(p), viewer.mats[p.name], copias.length);
+      mesh.name = p.name;
+      copias.forEach((e, i) => mesh.setMatrixAt(i, m.makeTranslation(e.x - cama / 2, e.y - cama / 2, 0)));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = mesh.receiveShadow = true;
+      mesh.userData.k = +k;
+      viewer.model.add(mesh);
+      tris += (mesh.geometry.index.count / 3) * copias.length;
+    }
+  }
+  viewer.triangles = tris;
+  const caja = new THREE.Box3().setFromObject(viewer.model);
+  const sz = caja.getSize(new THREE.Vector3());
+  viewer.center = caja.getCenter(new THREE.Vector3());
+  viewer.contact.scale.set(sz.x * 1.2, sz.z * 1.2, 1);
+  viewer.contact.position.set(viewer.center.x, caja.min.y + 0.3, viewer.center.z);
+  viewer.placeSun();
+  viewer.fitScene();
+  if (state.placaVista !== cama) {
+    encuadrarPlaca();
+    state.placaVista = cama;
+  }
+  state.placaInfo = { placa: s.placa, placas: s.placas, total: s.total, conteo: s.conteo, instancias: s.instancias.length,
+    meshes: viewer.model.children.filter((c) => c.isInstancedMesh).map((c) => c.name) };
+  $("placa-txt").textContent = `Placa ${s.placa + 1} de ${s.placas} · ${s.total} llavero${s.total === 1 ? "" : "s"}`;
+  $("placa-ant").disabled = s.placa <= 0;
+  $("placa-sig").disabled = s.placa >= s.placas - 1;
+  if (state.summary?.valid) $("placas").innerHTML = placasSvg(state.summary);
+}
+
+// la cámara mira la placa (y se ve la impresora alrededor), un poco desde arriba y de frente
+function encuadrarPlaca() {
+  const p = viewer.model.getObjectByName("PLACA");
+  if (!p) return;
+  const caja = new THREE.Box3().setFromObject(p);
+  caja.expandByScalar(caja.getSize(new THREE.Vector3()).x * 0.16);
+  // el teclado del escritorio queda detrás de la impresora y confunde: en esta vista no va
+  const tec = viewer.sceneGroup?.getObjectByName("teclado");
+  if (tec) tec.visible = false;
+  viewer.fit(caja, new THREE.Vector3(-0.3, 0.95, 1));
+}
+
+async function cambiarModo(modo, placa) {
+  if (placa !== undefined) state.placa = placa;
+  const cambia = modo !== state.modo;
+  state.modo = modo;
+  for (const b of document.querySelectorAll("[data-modo]")) b.setAttribute("aria-pressed", String(b.dataset.modo === modo));
+  $("placa-nav").hidden = modo !== "placa";
+  if (cambia) { state.marco = null; state.placaVista = null; }
+  await build();
 }
 
 function save(name, buffer, mime) {
@@ -299,7 +405,7 @@ async function main() {
 }
 
 let tTexto = null;
-$("nombres").addEventListener("input", () => { clearTimeout(tTexto); tTexto = setTimeout(build, 800); });
+$("nombres").addEventListener("input", () => { state.cantidades = null; clearTimeout(tTexto); tTexto = setTimeout(build, 800); });
 $("ver").addEventListener("change", () => build());
 for (const id of ["fuente", "colores", "impresora"]) $(id).addEventListener("change", () => { ui(); build(); });
 for (const k of Object.keys(SL)) {
@@ -307,6 +413,21 @@ for (const k of Object.keys(SL)) {
   $(k).addEventListener("change", () => build());
 }
 $("build").addEventListener("click", () => build());
+for (const b of document.querySelectorAll("[data-modo]")) b.addEventListener("click", () => cambiarModo(b.dataset.modo));
+$("placa-ant").addEventListener("click", () => cambiarModo("placa", Math.max(0, state.placa - 1)));
+$("placa-sig").addEventListener("click", () => cambiarModo("placa", state.placa + 1));
+const abrirPlaca = (ev) => {
+  const f = ev.target.closest("[data-placa]");
+  if (f && (ev.type === "click" || ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); cambiarModo("placa", +f.dataset.placa); }
+};
+$("placas").addEventListener("click", abrirPlaca);
+$("placas").addEventListener("keydown", abrirPlaca);
+$("disenos").addEventListener("click", (ev) => {
+  const b = ev.target.closest("button[data-k]");
+  if (!b) return;
+  if (b.dataset.d) cambiarCantidad(+b.dataset.k, +b.dataset.d);
+  else { $("ver").value = b.dataset.k; cambiarModo("llavero"); }
+});
 $("dl3mf").addEventListener("click", () => download("3mf"));
 $("dlstl").addEventListener("click", () => download("stl"));
 botonesPremium(state, [{ el: $("photo"), que: "El render (foto)", accion: () => takePhoto() }]);
@@ -316,7 +437,8 @@ $("scenes").addEventListener("click", (ev) => {
   const b = ev.target.closest("button[data-k]");
   if (!b) return;
   state.scene = b.dataset.k;
-  viewer.setScene(state.scene);
+  viewer.setScene(state.scene);         // (arma el escenario de nuevo: el teclado vuelve a estar)
+  if (state.modo === "placa") encuadrarPlaca();       // el escenario encuadra toda la impresora: volver a la placa
   sceneButtons();
 });
 
