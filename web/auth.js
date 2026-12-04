@@ -101,7 +101,7 @@ function traducir(m) {
   };
   if (/captcha/i.test(m) && !t[m]) return "Falta la verificación anti-robots. Probá de nuevo.";
   if (/sending confirmation (email|mail)|email address not authorized|sending.*email/i.test(m))
-    return "No pudimos mandarte el mail de confirmación. Probá de nuevo en un rato o entrá con Google o Facebook.";
+    return "No pudimos mandarte el mail de confirmación. Probá de nuevo en un rato o entrá con Google.";
   if (/signups? not allowed/i.test(m)) return "Por ahora no se pueden crear cuentas nuevas.";
   if (/provider is not enabled|unsupported provider/i.test(m)) return "Ese ingreso todavía no está activado. Usá tu email.";
   if (/invalid format|validate email/i.test(m)) return "Revisá el email: no parece válido.";
@@ -158,23 +158,23 @@ export async function signUp(email, password, captcha, datos) {
   return { confirm: !r.data.session };
 }
 
-// ---------------------------------------------------------------- Google / Facebook
-// Qué ingresos están prendidos en Supabase (Authentication → Sign In / Providers). Los botones
-// sólo aparecen si están activados, así nadie toca uno que no funciona.
+// ---------------------------------------------------------------- Google
+// ¿Está prendido el ingreso con Google en Supabase (Authentication → Sign In / Providers)? El botón
+// sólo aparece si está activado, así nadie toca uno que no funciona.
 let provCache = null;
 export async function proveedores() {
-  if (auth.mock) return { google: false, facebook: false, ...(window.__EDEN_AUTH_MOCK.proveedores || {}) };
-  if (!auth.configured) return { google: false, facebook: false };
+  if (auth.mock) return { google: false, ...(window.__EDEN_AUTH_MOCK.proveedores || {}) };
+  if (!auth.configured) return { google: false };
   if (!provCache) {
     provCache = fetch(SUPABASE.url + "/auth/v1/settings", { headers: { apikey: SUPABASE.anonKey } })
-      .then((r) => r.json()).then((j) => ({ google: !!j.external?.google, facebook: !!j.external?.facebook }))
-      .catch(() => ({ google: false, facebook: false }));
+      .then((r) => r.json()).then((j) => ({ google: !!j.external?.google }))
+      .catch(() => ({ google: false }));
   }
   return provCache;
 }
 
 export async function ingresarCon(provider) {
-  if (!["google", "facebook"].includes(provider)) throw new Error("Ingreso desconocido.");
+  if (provider !== "google") throw new Error("Ingreso desconocido.");
   if (auth.mock) {
     auth.user = { id: "mock", email: "persona@gmail.com", app_metadata: { provider },
       user_metadata: { full_name: "Persona de Prueba", given_name: "Persona", family_name: "de Prueba" } };
@@ -210,14 +210,14 @@ export function perfil() {
   const m = (auth.user && auth.user.user_metadata) || {};
   const p = { nacimiento: m.nacimiento || "", foto: m.foto || "" };
   for (const k of Object.keys(CAMPOS_PERFIL)) p[k] = m[k] || "";
-  // ingresó con Google o Facebook y todavía no completó el perfil: su nombre de esa cuenta
+  // ingresó con Google y todavía no completó el perfil: su nombre de esa cuenta
   const completo = String(m.full_name || m.name || "").trim().split(/\s+/).filter(Boolean);
   if (!p.nombre) p.nombre = String(m.given_name || completo[0] || "").slice(0, CAMPOS_PERFIL.nombre);
   if (!p.apellido) p.apellido = String(m.family_name || completo.slice(1).join(" ") || "").slice(0, CAMPOS_PERFIL.apellido);
   return p;
 }
 
-// ¿entró con Google / Facebook? (para pedirle una vez que complete el perfil)
+// ¿entró con Google? (para pedirle una vez que complete el perfil)
 export function proveedorDeLaCuenta() {
   return (auth.user && auth.user.app_metadata && auth.user.app_metadata.provider) || "email";
 }

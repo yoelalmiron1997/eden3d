@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 # © 2026 TecnoBear — Yoel Almirón. Todos los derechos reservados. Ver LICENSE.
-"""Registro con datos de perfil e ingreso con Google / Facebook (CUE-014)."""
+"""Registro con datos de perfil e ingreso con Google (CUE-014)."""
 import json
 
 import pytest
@@ -63,10 +63,10 @@ def test_crear_cuenta_con_datos_de_perfil(browser, base_url):
 
 
 @pytest.mark.spec("CUE-014")
-def test_entrar_con_google_o_facebook(browser, base_url):
-    ctx, pg, errores = pagina(browser, base_url, {"role": "visitante", "proveedores": {"google": True, "facebook": True}})
+def test_entrar_con_google(browser, base_url):
+    ctx, pg, errores = pagina(browser, base_url, {"role": "visitante", "proveedores": {"google": True}})
     pg.locator(T % "btn-ingresar").click()
-    assert pg.locator(T % "login-google").is_visible() and pg.locator(T % "login-facebook").is_visible()
+    assert pg.locator(T % "login-google").is_visible() and not pg.locator("[data-prov=facebook]").count()
     assert "Continuar con Google" in pg.locator(T % "login-google").inner_text()
     pg.locator(T % "login-google").click()
     pg.wait_for_selector("[data-testid=btn-cuenta]")
