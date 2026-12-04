@@ -100,6 +100,11 @@ function traducir(m) {
     "captcha protection: request disallowed (invalid-input-response)": "La verificación anti-robots venció. Probá de nuevo.",
   };
   if (/captcha/i.test(m) && !t[m]) return "Falta la verificación anti-robots. Probá de nuevo.";
+  if (/sending confirmation (email|mail)|email address not authorized|sending.*email/i.test(m))
+    return "No pudimos mandarte el mail de confirmación. Probá de nuevo en un rato o entrá con Google o Facebook.";
+  if (/signups? not allowed/i.test(m)) return "Por ahora no se pueden crear cuentas nuevas.";
+  if (/provider is not enabled|unsupported provider/i.test(m)) return "Ese ingreso todavía no está activado. Usá tu email.";
+  if (/invalid format|validate email/i.test(m)) return "Revisá el email: no parece válido.";
   if (/rate limit/i.test(m)) return "Demasiados intentos seguidos. Esperá unos minutos y probá de nuevo.";
   if (/at least 6 characters/i.test(m)) return "La contraseña tiene que tener al menos 6 caracteres.";
   return t[m] || m;
@@ -121,12 +126,65 @@ export async function signIn(email, password, captcha) {
   fail(error);
 }
 
-export async function signUp(email, password, captcha) {
-  if (auth.mock) return signIn(email, password);
-  const redirect = SITIO;
-  const { data, error } = await auth.client.auth.signUp({ email, password, options: conCaptcha({ emailRedirectTo: redirect }, captcha) });
+// datos: { nombre, apellido, nacimiento, impresora } → quedan en el perfil de la cuenta desde el registro
+export function datosRegistro(datos = {}) {
+  const nombre = String(datos.nombre || "").trim().replace(/\s+/g, " ").slice(0, CAMPOS_PERFIL.nombre);
+  const apellido = String(datos.apellido || "").trim().replace(/\s+/g, " ").slice(0, CAMPOS_PERFIL.apellido);
+  if (!nombre || !apellido) throw new Error("Escribí tu nombre y tu apellido.");
+  const d = { nombre, apellido, impresora: String(datos.impresora || "").trim().replace(/\s+/g, " ").slice(0, CAMPOS_PERFIL.impresora) };
+  const n = String(datos.nacimiento || "");
+  if (n) {
+    const f = new Date(n + "T12:00:00");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(n) || isNaN(f) || f > new Date() || f.getFullYear() < 1900)
+      throw new Error("Revisá la fecha de tu cumpleaños.");
+    d.nacimiento = n;
+  }
+  return d;
+}
+
+export async function signUp(email, password, captcha, datos) {
+  const data = datosRegistro(datos);
+  if (auth.mock) {
+    await signIn(email, password);
+    auth.user = { ...auth.user, user_metadata: { ...data } };
+    emit();
+    return { confirm: !!window.__EDEN_AUTH_MOCK.confirmar };
+  }
+  const r = await auth.client.auth.signUp({ email, password, options: conCaptcha({ emailRedirectTo: SITIO, data }, captcha) });
+  fail(r.error);
+  // Supabase no dice "ya existe" (para no revelar cuentas): devuelve un usuario sin identidades
+  if (r.data.user && Array.isArray(r.data.user.identities) && r.data.user.identities.length === 0)
+    throw new Error("Ese email ya tiene cuenta. Ingresá (o usá \"Olvidé la contraseña\").");
+  return { confirm: !r.data.session };
+}
+
+// ---------------------------------------------------------------- Google / Facebook
+// Qué ingresos están prendidos en Supabase (Authentication → Sign In / Providers). Los botones
+// sólo aparecen si están activados, así nadie toca uno que no funciona.
+let provCache = null;
+export async function proveedores() {
+  if (auth.mock) return { google: false, facebook: false, ...(window.__EDEN_AUTH_MOCK.proveedores || {}) };
+  if (!auth.configured) return { google: false, facebook: false };
+  if (!provCache) {
+    provCache = fetch(SUPABASE.url + "/auth/v1/settings", { headers: { apikey: SUPABASE.anonKey } })
+      .then((r) => r.json()).then((j) => ({ google: !!j.external?.google, facebook: !!j.external?.facebook }))
+      .catch(() => ({ google: false, facebook: false }));
+  }
+  return provCache;
+}
+
+export async function ingresarCon(provider) {
+  if (!["google", "facebook"].includes(provider)) throw new Error("Ingreso desconocido.");
+  if (auth.mock) {
+    auth.user = { id: "mock", email: "persona@gmail.com", app_metadata: { provider },
+      user_metadata: { full_name: "Persona de Prueba", given_name: "Persona", family_name: "de Prueba" } };
+    auth.role = "usuario";
+    emit();
+    return;
+  }
+  // vuelve a la misma página después de elegir la cuenta
+  const { error } = await auth.client.auth.signInWithOAuth({ provider, options: { redirectTo: location.href.split("#")[0] } });
   fail(error);
-  return { confirm: !data.session };
 }
 
 export async function resetPassword(email, captcha) {
@@ -152,7 +210,16 @@ export function perfil() {
   const m = (auth.user && auth.user.user_metadata) || {};
   const p = { nacimiento: m.nacimiento || "", foto: m.foto || "" };
   for (const k of Object.keys(CAMPOS_PERFIL)) p[k] = m[k] || "";
+  // ingresó con Google o Facebook y todavía no completó el perfil: su nombre de esa cuenta
+  const completo = String(m.full_name || m.name || "").trim().split(/\s+/).filter(Boolean);
+  if (!p.nombre) p.nombre = String(m.given_name || completo[0] || "").slice(0, CAMPOS_PERFIL.nombre);
+  if (!p.apellido) p.apellido = String(m.family_name || completo.slice(1).join(" ") || "").slice(0, CAMPOS_PERFIL.apellido);
   return p;
+}
+
+// ¿entró con Google / Facebook? (para pedirle una vez que complete el perfil)
+export function proveedorDeLaCuenta() {
+  return (auth.user && auth.user.app_metadata && auth.user.app_metadata.provider) || "email";
 }
 
 export async function guardarPerfil(datos) {

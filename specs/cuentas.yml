@@ -179,3 +179,18 @@ specs:
     prioridad: alta
     nivel: web
     estado: activa
+  - id: CUE-014
+    titulo: Crear cuenta con nombre, apellido, cumpleaños e impresora; o entrar con Google / Facebook
+    descripcion: >
+      "Crear cuenta" pide nombre, apellido, email y contraseña, y deja poner el cumpleaños y qué
+      impresora 3D tiene (con sugerencias); todo queda en el perfil desde el primer momento. Arriba
+      están "Continuar con Google" y "Continuar con Facebook" cuando están activados en Supabase.
+    criterio: >
+      Sin nombre, apellido, email válido o contraseña de 6+ caracteres no se envía y se avisa en
+      español; un cumpleaños futuro se rechaza; al registrarse, el perfil ya tiene nombre, apellido,
+      cumpleaños e impresora; si hay que confirmar el mail se dice a qué dirección se mandó; un
+      email ya registrado se avisa; los botones de Google/Facebook sólo aparecen si están prendidos
+      y al entrar así se toma el nombre de esa cuenta y se pide una vez completar el perfil.
+    prioridad: alta
+    nivel: web
+    estado: activa
