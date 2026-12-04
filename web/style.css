@@ -788,3 +788,17 @@ dialog.modal::backdrop { background: rgba(5, 8, 9, .78); backdrop-filter: none; 
 }
 .visually-hidden { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
   clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+/* ---- ingreso / registro ---- */
+.login-box { width: 420px; }
+.login-box [hidden] { display: none !important; }
+.login-registro { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.login-registro > label { min-width: 0; }
+.login-social { display: flex; flex-direction: column; gap: 8px; }
+.btn-social { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 42px; width: 100%;
+  background: #fff; color: #1f1f1f; border: 1px solid #d0d0d0; border-radius: var(--radius); font-weight: 600; text-transform: none; letter-spacing: 0; }
+.btn-social:hover { background: #f4f4f4; }
+.login-o { display: flex; align-items: center; gap: 10px; margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+.login-o::before, .login-o::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
+@media (max-width: 460px) { .login-registro { grid-template-columns: 1fr; } }
+.login-box label > .hint { display: inline; margin: 0 0 0 4px; font-size: 12px; }

@@ -375,6 +375,7 @@ export class Viewer {
     if (g) g.setAttribute("aria-pressed", "false");
     this.vuelo = null;
     this.vistaActual = null;
+    this.frenar();
     this.vueloInicio = { p0: this.camera.position.clone(), t0: this.controls.target.clone(),
       p1: this.encuadre.pos.clone(), t1: this.encuadre.target.clone(), t: inmediato ? 1 : 0, dur: 0.6 };
     this.tickInicio(0);
@@ -388,7 +389,14 @@ export class Viewer {
     this.camera.position.lerpVectors(F.p0, F.p1, e);
     this.controls.target.lerpVectors(F.t0, F.t1, e);
     this.camera.lookAt(this.controls.target);
-    if (F.t >= 1) { this.vueloInicio = null; this.controls.update(); }
+    if (F.t >= 1) { this.vueloInicio = null; this.frenar(); this.controls.update(); }
+  }
+
+  // sin la inercia que quedó del giro (si no, la cámara se sigue corriendo después de llegar)
+  frenar() {
+    const c = this.controls;
+    if (c._sphericalDelta) c._sphericalDelta.set(0, 0, 0);
+    if (c._panOffset) c._panOffset.set(0, 0, 0);
   }
 
   // ------------------------------------------------------------ agua interactiva
