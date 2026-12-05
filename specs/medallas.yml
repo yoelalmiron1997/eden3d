@@ -1,0 +1,69 @@
+area: Medallas
+prefijo: MED
+specs:
+  - id: MED-001
+    titulo: Una tanda de medallas por cantidad
+    descripcion: >
+      Se escribe el centro de cada medalla (el número o un texto corto), uno por renglón y con su
+      cantidad: "1 x10", "2 x10", "3 x10". Sale cada medalla distinta una vez y las copias se
+      repiten al acomodar.
+    criterio: >
+      La lista se lee como la de los llaveros (x3, "3 x", ", 3", "(3)", o separados por coma); un
+      centro repetido suma sus cantidades; sin centros, con más de 12 letras, cantidad fuera de
+      1..99 o un carácter que la tipografía no trae se avisa en español; el SKU dice el centro y la
+      cantidad (Medalla-1-x10) o cuántos modelos y medallas son (Medallas-3-modelos-x30).
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: MED-002
+    titulo: La medalla como la de la foto
+    descripcion: >
+      Disco con la oreja y el agujero para la cinta, borde y aro en relieve, el texto de arriba
+      curvo en una o dos líneas, el de abajo curvo, laureles y estrellitas a los costados, y en el
+      centro el número (con su estrellita), una pelota de fútbol o una estrella con su texto, o
+      nada (centro liso para un sticker).
+    criterio: >
+      Todas las mallas son cerradas; el relieve queda adentro del disco y entre grosor y grosor +
+      relieve; el agujero de la cinta queda abierto y entra la cinta elegida; los textos se achican
+      para no pisar los laureles y avisan si quedan muy chicos; cada modelo arma su centro; todo es
+      vectorial y una medalla se arma en menos de un segundo.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: MED-003
+    titulo: Un color o el relieve de otro color
+    descripcion: >
+      En un color sale una sola pieza; en dos colores, la medalla y el relieve van separados y el
+      3MF ya asigna el relieve al filamento 2.
+    criterio: >
+      "uno" da una pieza MEDALLA; "relieve" da MEDALLA (de 0 a grosor) y RELIEVE (de grosor a grosor
+      + relieve) con el cambio de filamento informado; en el 3MF el relieve va en el extrusor 2.
+    prioridad: media
+    nivel: motor
+    estado: activa
+  - id: MED-004
+    titulo: Placas, 3MF, STL y cotizador
+    descripcion: >
+      Todas las copias se acomodan en la cama elegida (varias placas si hace falta, en un ZIP con
+      un 3MF por placa); los STL salen uno por medalla distinta; el cotizador recibe cada medalla
+      con su cantidad; la placa se puede ver en la impresora.
+    criterio: >
+      Nadie se pisa ni se sale de la cama; lo que muestra la vista previa es lo que baja; el 3MF
+      trae un objeto por copia; el ZIP de STL trae Medalla-<centro>[_relieve][_xN].stl; el cotizador
+      cuenta las cantidades; la placa en la impresora trae cada medalla distinta una vez con sus copias.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: MED-005
+    titulo: Medallas en la web
+    descripcion: >
+      La página medallas.html arma la vista previa, deja cambiar los textos, el modelo, el tamaño y
+      los colores, muestra las placas y la tabla por diseño, y descarga la tanda; el inicio tiene
+      la tarjeta "Medallas" con su pop-up.
+    criterio: >
+      Arranca con 1, 2 y 3 (x10) en la A1 mini; cambiar los textos o el modelo recalcula; − / +
+      cambian la cantidad; dos colores muestra el color del relieve; las descargas 3MF y STL
+      funcionan; la tarjeta del inicio abre el pop-up con el link a medallas.html; sin errores.
+    prioridad: alta
+    nivel: web
+    estado: activa

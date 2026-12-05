@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <script>try{var t=localStorage.getItem("tb-tema");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Medallas · TecnoBear</title>
+  <meta name="description" content="Armá medallas para imprimir en 3D por cantidad: texto arriba y abajo, el número o una pelota en el centro, laureles, y las placas listas para la Bambu Lab A1 mini.">
+  <meta name="copyright" content="© TecnoBear — Yoel Almirón. Todos los derechos reservados.">
+  <meta name="theme-color" content="#090E0F">
+  <link rel="icon" href="assets/marca/logo-tecnobear.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // el motor (Python en WebAssembly) empieza a bajar ya, sin esperar a three.js y al resto
+    try {
+      window.__motor = { url: "medallas-worker.js", pasos: [], w: new Worker("medallas-worker.js") };
+      window.__motor.w.addEventListener("message", function (e) {
+        var m = window.__motor;
+        if (m && m.pasos && e.data && e.data.type === "progreso") m.pasos.push(e.data.paso);
+      });
+    } catch (e) { window.__motor = null; }
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js",
+                   "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Herramientas de TecnoBear, inicio" data-testid="link-home">
+      <img class="brand-logo" src="assets/marca/logo-tecnobear.svg" alt="" width="36" height="36"><span class="brand-tb">TecnoBear</span><span class="brand-sub">Medallas</span>
+    </a>
+    <nav class="nav">
+      <a href="./" class="hide-sm">Inicio</a>
+      <a href="./#herramientas" class="hide-sm">Herramientas</a>
+      <a href="calidad/" data-testid="link-calidad" class="solo-admin">Calidad</a>
+      <span id="account" class="account"></span>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="Configuración">
+      <div class="status" data-testid="estado" role="status" aria-live="polite">Cargando el motor…</div>
+
+      <fieldset class="sec" data-sec="medallas">
+        <legend>Medallas</legend>
+        <label>El centro de cada medalla <span class="hint">uno por renglón, con la cantidad: 1 x10</span>
+          <textarea id="centros" data-testid="inp-centros" rows="4" spellcheck="false" autocomplete="off">1 x10
+2 x10
+3 x10</textarea>
+        </label>
+        <p class="hint small" id="conteo" data-testid="conteo">—</p>
+        <label>Ver en 3D
+          <select id="ver" data-testid="sel-ver" disabled></select>
+        </label>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="diseno">
+        <legend>Diseño</legend>
+        <label>Modelo
+          <select id="modelo" data-testid="sel-modelo" disabled></select>
+        </label>
+        <label>Texto de arriba
+          <input type="text" id="arriba" data-testid="inp-arriba" maxlength="28" value="ESCUELA DE FÚTBOL" autocomplete="off"></label>
+        <label>Segunda línea de arriba <span class="hint">(opcional)</span>
+          <input type="text" id="arriba2" data-testid="inp-arriba2" maxlength="28" value="LA GLORIA" autocomplete="off"></label>
+        <label>Texto de abajo
+          <input type="text" id="abajo" data-testid="inp-abajo" maxlength="28" value="FIN DE AÑO 2026" autocomplete="off"></label>
+        <label>Tipografía
+          <select id="fuente" data-testid="sel-fuente" disabled></select>
+        </label>
+        <div class="row2">
+          <label class="check"><input type="checkbox" id="laureles" data-testid="chk-laureles" checked> Laureles</label>
+          <label class="check"><input type="checkbox" id="adornos" data-testid="chk-adornos" checked> Estrellitas</label>
+        </div>
+        <label class="slider"><span>Diámetro</span>
+          <input type="range" id="diametro" data-testid="sl-diametro" min="40" max="90" step="1" value="60">
+          <output id="o-diametro">60 mm</output></label>
+        <label class="slider" title="El ancho del borde en relieve"><span>Borde</span>
+          <input type="range" id="borde" data-testid="sl-borde" min="1" max="4" step="0.1" value="1.8">
+          <output id="o-borde">1,8 mm</output></label>
+        <label class="slider" title="El ancho de la cinta que pasa por la oreja"><span>Cinta</span>
+          <input type="range" id="cinta" data-testid="sl-cinta" min="10" max="30" step="1" value="22">
+          <output id="o-cinta">22 mm</output></label>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="impresion">
+        <legend>Colores e impresión</legend>
+        <label>Impresora
+          <select id="impresora" data-testid="sel-impresora" disabled></select>
+        </label>
+        <label>Colores
+          <select id="colores" data-testid="sel-colores" disabled></select>
+        </label>
+        <p class="hint small" id="colores-hint"></p>
+        <label class="slider"><span>Grosor</span>
+          <input type="range" id="grosor" data-testid="sl-grosor" min="2" max="6" step="0.1" value="3">
+          <output id="o-grosor">3,0 mm</output></label>
+        <label class="slider" id="relieve-row" title="Cuánto sobresalen los textos, los laureles y el centro"><span>Relieve</span>
+          <input type="range" id="relieve" data-testid="sl-relieve" min="0.4" max="2.5" step="0.1" value="1">
+          <output id="o-relieve">1,0 mm</output></label>
+        <label class="slider" title="Más densidad: las curvas y las letras salen más lisas; el archivo pesa un poco más"><span>Densidad</span>
+          <input type="range" id="densidad" data-testid="sl-densidad" min="1" max="5" step="1" value="3">
+          <output id="o-densidad">Alta</output></label>
+        <label class="slider" title="Espacio entre medallas en la cama"><span>Separación</span>
+          <input type="range" id="separacion" data-testid="sl-separacion" min="2" max="10" step="0.5" value="4">
+          <output id="o-separacion">4,0 mm</output></label>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="vista" data-closed-mobile>
+        <legend>Vista</legend>
+        <div class="row2">
+          <label>Medalla
+            <select id="color" data-testid="sel-color">
+              <option value="#d4a017">Dorado</option>
+              <option value="#b9bdc4">Plateado</option>
+              <option value="#b06d3b">Bronce</option>
+              <option value="#2c2c2c">Negro</option>
+              <option value="#f4f1ea">Blanco</option>
+              <option value="#1f3fb0">Azul</option>
+              <option value="#d8261f">Rojo</option>
+            </select>
+          </label>
+          <label>Relieve
+            <select id="color-letras" data-testid="sel-color-letras">
+              <option value="#d4a017">Dorado</option>
+              <option value="#b9bdc4">Plateado</option>
+              <option value="#b06d3b">Bronce</option>
+              <option value="#2c2c2c">Negro</option>
+              <option value="#f4f1ea">Blanco</option>
+              <option value="#1f3fb0">Azul</option>
+            </select>
+          </label>
+        </div>
+        <div class="seg seg4" id="scenes" role="radiogroup" aria-label="Escenario" data-testid="escenarios"></div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="button" id="build" class="primary" data-testid="btn-generar" disabled>Generar</button>
+        <div class="row3 even">
+          <button type="button" id="dl3mf" data-testid="btn-3mf" disabled>3MF</button>
+          <button type="button" id="dlstl" data-testid="btn-stl" disabled>STL</button>
+          <button type="button" id="photo" data-testid="btn-foto" disabled>Foto</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="column">
+    <section class="stage" aria-label="Vista 3D">
+      <div id="viewer" class="viewer" data-testid="visor"></div>
+      <div class="modo-vista" data-testid="modo-vista">
+        <div class="seg seg-modo" role="radiogroup" aria-label="Qué se ve">
+          <button type="button" role="radio" data-modo="medalla" data-testid="modo-medalla" aria-pressed="true">Una medalla</button>
+          <button type="button" role="radio" data-modo="placa" data-testid="modo-placa" aria-pressed="false">En la impresora</button>
+        </div>
+        <div class="placa-nav" id="placa-nav" hidden>
+          <button type="button" id="placa-ant" data-testid="placa-ant" aria-label="Placa anterior">‹</button>
+          <span id="placa-txt" data-testid="placa-actual">Placa 1</span>
+          <button type="button" id="placa-sig" data-testid="placa-sig" aria-label="Placa siguiente">›</button>
+        </div>
+      </div>
+      <div class="busy" id="busy" hidden><span class="spinner"></span><span id="busy-text">Calculando…</span></div>
+      <article class="report" data-testid="reporte" aria-live="polite">
+        <h2 id="sku" data-testid="sku">—</h2>
+        <dl id="facts"></dl>
+        <div id="disenos" class="disenos" data-testid="por-diseno"></div>
+        <div id="placas" class="placas" data-testid="placas"></div>
+        <ul id="warnings" class="warnings" data-testid="avisos"></ul>
+      </article>
+    </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p data-testid="licencia">© 2026 TecnoBear — Yoel Almirón. Todos los derechos reservados.
+      Descargas solo para <strong>uso personal</strong>: no se pueden vender ni compartir. <a href="licencia.html">Licencia</a>.</p>
+    <p class="muted">Tipografías libres (OFL / Apache) de sus autores · motor de medallas <span id="engine-v">—</span> · todo corre en tu navegador · <span id="build-id"></span></p>
+  </footer>
+
+  <script type="module" src="medallas.js"></script>
+</body>
+</html>

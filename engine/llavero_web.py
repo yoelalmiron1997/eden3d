@@ -192,7 +192,7 @@ def _3mf(objetos, meta, cama):
             comps.append('<component objectid="%d"/>' % oid)
             cfg.append('<part id="%d" subtype="normal_part"><metadata key="name" value="%s"/>'
                        '<metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>'
-                       '<metadata key="extruder" value="%d"/></part>' % (oid, _xml(parte), 2 if parte == "LETRAS" else 1))
+                       '<metadata key="extruder" value="%d"/></part>' % (oid, _xml(parte), 2 if parte in ("LETRAS", "RELIEVE") else 1))
         oid += 1
         res.append('<object id="%d" type="model" name="%s"><components>%s</components></object>'
                    % (oid, _xml(nombre), "".join(comps)))

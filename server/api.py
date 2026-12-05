@@ -52,6 +52,7 @@ PUERTO = int(os.environ.get("EDEN3D_PORT", "8000"))
 
 MODULOS = {"macetas": "eden_web", "banda": "banda_web", "chapita": "chapita_web", "mate": "mate_web",
            "llaveros": "llavero_web",
+           "medallas": "medalla_web",
            "sopa": "sopa_web", "topper": "topper_web", "trofeo": "trofeo_web"}
 PIEZA_POR_DEFECTO = {"macetas": "MACETA", "chapita": "CHAPITA", "mate": "MATE", "topper": "TOPPER", "trofeo": "FIGURA"}
 MARCA = {"macetas": "brand", "mate": "marca"}          # parámetro de la marca personalizada (Pro)
