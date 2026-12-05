@@ -83,6 +83,15 @@ export const HERRAMIENTAS = [
     testImagen: "tool-imagen-llaveros", foco: "50% 50%",
     etiqueta: { icono: "destello", texto: "Nuevo" }, rubros: [{ icono: "lapiz", texto: "Personalización" }, { icono: "cubo", texto: "Por cantidad" }],
   },
+  {
+    id: "medallas", ruta: "medallas.html", modal: "medallas-modal", categoria: "personalizacion",
+    nombre: "Medallas", corto: "Medallas",
+    descripcion: "Texto arriba y abajo, el número o una pelota en el centro, y toda la tanda acomodada en la cama.",
+    imagen: "assets/herramientas/miniaturas/medallas_600.webp", imagen2x: "assets/herramientas/miniaturas/medallas.webp",
+    alt: "Medallas doradas impresas en 3D: una de la Escuela de Fútbol La Gloria con una pelota y la palabra Campeón, y otra con el número 1 entre laureles",
+    testImagen: "tool-imagen-medallas", foco: "50% 40%",
+    etiqueta: { icono: "destello", texto: "Nuevo" }, rubros: [{ icono: "lapiz", texto: "Personalización" }, { icono: "cubo", texto: "Por cantidad" }],
+  },
 ];
 
 export const REDES = [

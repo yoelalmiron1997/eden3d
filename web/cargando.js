@@ -9,7 +9,7 @@
 // El worker avisa sus pasos con postMessage({ type: "progreso", paso: 2 }); el estado de
 // la página (ready, builds, errors) dice cuándo termina.
 
-const NOMBRES = { macetas: "de macetas", mate: "del mate", sopa: "de la sopa de letras", topper: "del topper", chapita: "de chapitas", trofeo: "de trofeos", banda: "de la banda de recibida", llaveros: "de llaveros" };
+const NOMBRES = { macetas: "de macetas", mate: "del mate", sopa: "de la sopa de letras", topper: "del topper", chapita: "de chapitas", trofeo: "de trofeos", banda: "de la banda de recibida", llaveros: "de llaveros", medallas: "de medallas" };
 
 // la pieza que imprime cada motor: silueta sobre la cama (y = 200), unos 110 mm de alto
 const PIEZAS = {
@@ -26,6 +26,8 @@ const PIEZAS = {
   llaveros: `<path d="M112 150a16 16 0 0 1 16-16h80a14 14 0 0 1 14 14v22a14 14 0 0 1-14 14h-80a16 16 0 0 1-16-16z"/>
     <circle cx="102" cy="159" r="13"/><rect x="132" y="146" width="10" height="26"/><rect x="150" y="152" width="10" height="20"/>
     <rect x="168" y="152" width="10" height="20"/><rect x="186" y="146" width="10" height="26"/>`,
+  medallas: `<path d="M140 70h40v34h-40z" fill-rule="evenodd"/><path d="M160 104a46 46 0 1 1 0 92 46 46 0 1 1 0-92zm0 10a36 36 0 1 0 0 72 36 36 0 1 0 0-72z" fill-rule="evenodd"/>
+    <path d="M160 128l7 14 15 2-11 11 3 15-14-7-14 7 3-15-11-11 15-2z"/>`,
   topper: `<path d="M160 146c-30-17-46-30-46-45 0-12 9-20 20-20 11 0 20 7 26 16 6-9 15-16 26-16 11 0 20 8 20 20 0 15-16 28-46 45z"/>
     <rect x="139" y="132" width="7" height="68"/><rect x="174" y="132" width="7" height="68"/>`,
 };
