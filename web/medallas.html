@@ -73,6 +73,10 @@
           <label class="check"><input type="checkbox" id="laureles" data-testid="chk-laureles" checked> Laureles</label>
           <label class="check"><input type="checkbox" id="adornos" data-testid="chk-adornos" checked> Estrellitas</label>
         </div>
+        <label>Texto de atrás <span class="hint">(opcional · grabado, se lee al dar vuelta la medalla)</span>
+          <input type="text" id="atras" data-testid="inp-atras" maxlength="28" placeholder="Nombre, fecha…" autocomplete="off"></label>
+        <label>Segunda línea de atrás <span class="hint">(opcional)</span>
+          <input type="text" id="atras2" data-testid="inp-atras2" maxlength="28" autocomplete="off"></label>
         <label class="slider"><span>Diámetro</span>
           <input type="range" id="diametro" data-testid="sl-diametro" min="40" max="90" step="1" value="60">
           <output id="o-diametro">60 mm</output></label>
@@ -99,6 +103,9 @@
         <label class="slider" id="relieve-row" title="Cuánto sobresalen los textos, los laureles y el centro"><span>Relieve</span>
           <input type="range" id="relieve" data-testid="sl-relieve" min="0.4" max="2.5" step="0.1" value="1">
           <output id="o-relieve">1,0 mm</output></label>
+        <label class="slider" id="capa-row" title="Cuántas capas de arriba llevan los dos colores" hidden><span>Capa de color</span>
+          <input type="range" id="capa_color" data-testid="sl-capa" min="0.2" max="1.2" step="0.2" value="0.6">
+          <output id="o-capa_color">0,6 mm</output></label>
         <label class="slider" title="Más densidad: las curvas y las letras salen más lisas; el archivo pesa un poco más"><span>Densidad</span>
           <input type="range" id="densidad" data-testid="sl-densidad" min="1" max="5" step="1" value="3">
           <output id="o-densidad">Alta</output></label>

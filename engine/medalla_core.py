@@ -31,7 +31,8 @@ FUENTES = [("alfa_slab_one", "Alfa Slab One (slab)"), ("ultra", "Ultra (serif gr
 IDS = [f for f, _ in FUENTES]
 MODELOS = [("numero", "Número o texto al centro"), ("pelota", "Pelota de fútbol + texto"),
            ("estrella", "Estrella + texto"), ("liso", "Centro liso (para un sticker)")]
-COLORES = [("uno", "Un color, con relieve"), ("relieve", "Dos colores: el relieve de otro color")]
+COLORES = [("uno", "Un color, con relieve"), ("relieve", "Dos colores: el relieve de otro color"),
+           ("ams", "Dos colores en la misma capa (AMS)")]
 IMPRESORAS = lc.IMPRESORAS
 MARGEN_CAMA = lc.MARGEN_CAMA
 # densidad: el largo máximo (mm) de cada tramo de los arcos y las letras curvadas
@@ -40,9 +41,10 @@ DENSIDADES = {1: (1.2, "Baja"), 2: (0.8, "Media"), 3: (0.5, "Alta"), 4: (0.35, "
 DEFECTO = {"centros": "1 x10\n2 x10\n3 x10", "arriba": "ESCUELA DE FÚTBOL", "arriba2": "LA GLORIA",
            "abajo": "FIN DE AÑO 2026", "modelo": "numero", "fuente": "alfa_slab_one", "diametro": 60.0,
            "grosor": 3.0, "relieve": 1.0, "borde": 1.8, "cinta": 22.0, "laureles": True, "adornos": True,
-           "colores": "uno", "impresora": "a1mini", "separacion": 4.0, "densidad": 3}
+           "colores": "uno", "capa_color": 0.6, "atras": "", "atras2": "", "impresora": "a1mini",
+           "separacion": 4.0, "densidad": 3}
 LIMITES = {"diametro": (40.0, 90.0), "grosor": (2.0, 6.0), "relieve": (0.4, 2.5), "borde": (1.0, 4.0),
-           "cinta": (10.0, 30.0), "separacion": (2.0, 10.0), "densidad": (1, 5),
+           "cinta": (10.0, 30.0), "separacion": (2.0, 10.0), "densidad": (1, 5), "capa_color": (0.2, 1.2),
            "centros": 30, "caracteres_centro": 12, "texto": 28, "cantidad": 99}
 
 
@@ -83,17 +85,20 @@ def opciones(o):
         o["colores"] = DEFECTO["colores"]
     if o.get("impresora") not in [k for k, _, _ in IMPRESORAS]:
         o["impresora"] = DEFECTO["impresora"]
-    for k in ("diametro", "grosor", "relieve", "borde", "cinta", "separacion"):
+    for k in ("diametro", "grosor", "relieve", "borde", "cinta", "separacion", "capa_color"):
         o[k] = _f(o.get(k), DEFECTO[k], *LIMITES[k])
     o["densidad"] = int(round(_f(o.get("densidad"), DEFECTO["densidad"], *LIMITES["densidad"])))
     o["laureles"] = _si(o.get("laureles"), DEFECTO["laureles"])
     o["adornos"] = _si(o.get("adornos"), DEFECTO["adornos"])
     # la cinta tiene que entrar en la oreja sin pasarse del ancho de la medalla
     o["cinta"] = min(o["cinta"], o["diametro"] * 0.62)
+    o["capa_color"] = min(o["capa_color"], o["grosor"] / 2.0)
     fid = o["fuente"]
     o["arriba"] = _texto_ok(o.get("arriba"), fid, "El texto de arriba")
     o["arriba2"] = _texto_ok(o.get("arriba2"), fid, "La segunda línea de arriba")
     o["abajo"] = _texto_ok(o.get("abajo"), fid, "El texto de abajo")
+    o["atras"] = _texto_ok(o.get("atras"), fid, "El texto de atrás")
+    o["atras2"] = _texto_ok(o.get("atras2"), fid, "La segunda línea de atrás")
     lista = lc.leer_nombres(o.get("centros"))
     if not lista:
         raise ValueError("Escribí al menos un centro: el número o el texto de cada medalla (p. ej. 1 x10).")
@@ -130,10 +135,14 @@ def _dentro(p, P):
 def _orientar(polys):
     """Afuera antihorario, agujeros horario (por cuántos contornos lo rodean)."""
     out = []
+    cajas = [(min(x for x, _ in Q), min(y for _, y in Q), max(x for x, _ in Q), max(y for _, y in Q)) if len(Q) >= 3
+             else None for Q in polys]
     for i, P in enumerate(polys):
         if len(P) < 3:
             continue
-        prof = sum(1 for j, Q in enumerate(polys) if j != i and len(Q) >= 3 and _dentro(P[0], Q))
+        x, y = P[0]
+        prof = sum(1 for j, Q in enumerate(polys) if j != i and cajas[j] and cajas[j][0] <= x <= cajas[j][2]
+                   and cajas[j][1] <= y <= cajas[j][3] and _dentro(P[0], Q))
         a = _area(P)
         if (prof % 2 == 0) != (a > 0):
             P = P[::-1]
@@ -374,7 +383,7 @@ def _centro(centro, o, m, paso):
     fid = o["fuente"]
     rc = m["ri"] - 0.7                            # adentro del aro
     if o["modelo"] == "liso":
-        return [], None
+        return [], None, []
     if o["modelo"] == "numero":
         cap = rc * (1.05 if len(centro) <= 2 else 0.62 if len(centro) <= 4 else 0.42)
         polys, cap = texto_plano(centro, fid, cap, 0.0, -rc * 0.08, rc * 1.42)
@@ -382,16 +391,18 @@ def _centro(centro, o, m, paso):
             top = -rc * 0.08 + cap / 2.0
             if top < rc * 0.56:
                 polys.append(_estrella(0.0, rc * 0.72, rc * 0.15))
-        return polys, cap
+        return polys, cap, []
     # pelota o estrella arriba, el texto abajo
+    unir = []
     if o["modelo"] == "pelota":
         polys = pelota(0.0, rc * 0.2, rc * 0.52, paso)
+        unir = polys[2:]                               # los pentágonos y las costuras se pisan
     else:
         polys = [_estrella(0.0, rc * 0.2, rc * 0.58)]
     y = -rc * 0.6
     ancho = 2 * math.sqrt(max(0.0, rc * rc - (y - rc * 0.16) ** 2)) * 0.9
     t, cap = texto_plano(centro, fid, rc * 0.27, 0.0, y, ancho)
-    return polys + t, cap
+    return polys + t, cap, unir
 
 
 def medalla(centro, o):
@@ -412,6 +423,7 @@ def medalla(centro, o):
     span_abajo = math.radians(84 if o["laureles"] else 120)
     l1, l2 = o["arriba"], o["arriba2"]
     caps = []
+    textos = []
     medio_arriba = 0.0
     lo, hi = ri + 0.7 + margen, afuera - margen          # la franja útil de la banda
     if l1 and l2:
@@ -420,6 +432,7 @@ def medalla(centro, o):
         t1, c1, s1 = texto_arco(l1, fid, hi - mitad, hi, True, span_arriba, paso)
         t2, c2, s2 = texto_arco(l2, fid, lo, lo + mitad, True, span_arriba * 0.9, paso)
         rel += t1 + t2
+        textos = t1 + t2
         caps += [c1, c2]
         medio_arriba = max(s1, s2) / 2.0
     elif l1 or l2:
@@ -427,6 +440,7 @@ def medalla(centro, o):
         t, c, s_ = texto_arco(l1 or l2, fid, lo + (hi - lo - alto) / 2.0, hi - (hi - lo - alto) / 2.0, True,
                               span_arriba, paso)
         rel += t
+        textos += t
         caps.append(c)
         medio_arriba = s_ / 2.0
     medio_abajo = 0.0
@@ -435,53 +449,139 @@ def medalla(centro, o):
         t, c, s_ = texto_arco(o["abajo"], fid, lo + (hi - lo - alto) / 2.0, hi - (hi - lo - alto) / 2.0, False,
                               span_abajo, paso)
         rel += t
+        textos += t
         caps.append(c)
         medio_abajo = s_ / 2.0
     if caps and min(caps) < 1.6:
         avisos.append("Los textos de arriba o abajo quedan de %.1f mm: acortalos o agrandá la medalla" % min(caps))
-    # laureles a los costados, entre el texto de abajo y el de arriba
+    # laureles a los costados, entre el texto de abajo y el de arriba; las estrellitas en el
+    # medio, con aire de los dos lados (3 mm hasta el texto)
     r_mid = ri + banda / 2.0
-    hueco = math.radians(7)
-    a_abajo = -math.pi / 2 + (medio_abajo + hueco if medio_abajo else math.radians(28))
-    a_arriba = math.pi / 2 - (medio_arriba + hueco if medio_arriba else math.radians(28))
-    if o["adornos"]:
-        est = banda * 0.17
-        da = (est + 0.8) / r_mid
-        for a in (a_abajo + da * 0.2, a_arriba - da * 0.2):
-            if o["laureles"]:
-                for s in (1, -1):
-                    x, y = r_mid * math.cos(a), r_mid * math.sin(a)
-                    rel.append(_estrella(s * x, y, est))
-        a_abajo += 2.2 * da
-        a_arriba -= 2.2 * da
+    est = banda * 0.16
+    aire = 3.0 + est                                   # del final del texto al centro de la estrellita
+    a_abajo = -math.pi / 2 + (medio_abajo + aire / r_mid if medio_abajo else math.radians(28))
+    a_arriba = math.pi / 2 - (medio_arriba + aire / r_mid if medio_arriba else math.radians(28))
+    estrellas = []
+    if o["adornos"] and o["laureles"]:
+        for a in (a_abajo, a_arriba):
+            for sx in (1, -1):
+                estrellas.append(_estrella(sx * r_mid * math.cos(a), r_mid * math.sin(a), est))
+        rel += estrellas
+        # la hoja de la punta del laurel (0,8 del largo de una hoja) no llega a la estrellita
+        aire_hoja = est + 1.0 + banda * 0.52 * 0.8
+        a_abajo += aire_hoja / r_mid
+        a_arriba -= aire_hoja / r_mid
+    laureles = []
     if o["laureles"] and a_arriba - a_abajo > math.radians(25):
-        rel += laurel(r_mid, a_abajo, a_arriba, banda, paso)
-        rel += laurel(r_mid, a_abajo, a_arriba, banda, paso, espejo=True)
+        laureles = [laurel(r_mid, a_abajo, a_arriba, banda, paso), laurel(r_mid, a_abajo, a_arriba, banda, paso, espejo=True)]
     elif o["adornos"] and not o["laureles"]:
         for a in (0.0, math.pi):
             rel.append(_estrella(r_mid * math.cos(a), r_mid * math.sin(a), banda * 0.2))
-    c_polys, c_cap = _centro(centro, o, m, paso)
-    rel += c_polys
-    # sólidos
+    c_polys, c_cap, c_unir = _centro(centro, o, m, paso)
     h, r = o["grosor"], o["relieve"]
-    Vb, Fb = tc.extruir(_contorno(o, m, paso), 0.0, h)
-    Vr, Fr = _extruir_relieve(rel, h, h + r)
-    if o["colores"] == "uno":
-        n = len(Vb)
-        piezas = [("MEDALLA", Vb + Vr, Fb + [(a + n, b + n, c + n) for a, b, c in Fr])]
+    if o["colores"] == "ams":
+        # misma capa: el relieve no sobresale; los dos colores comparten las últimas capas.
+        # El borde deja 0,45 mm del color de la medalla afuera (si no, los contornos se tocan).
+        rel[0] = _circulo(0, 0, R - 0.45, paso)
+        # lo que se pisa (las hojas con el tallo, la pelota) se une antes, para restarlo limpio
+        for grupo in laureles:
+            rel += _unir(grupo)
+        rel += _unir(c_unir) if c_unir else []
+        rel += [P for P in c_polys if P not in c_unir]
     else:
+        for grupo in laureles:
+            rel += grupo
+        rel += c_polys
+    # sólidos
+    base = _contorno(o, m, paso)
+    pie, avisos_atras = _atras(o, m, base, paso)
+    avisos += avisos_atras
+    if o["colores"] == "ams":
+        zc = h - o["capa_color"]
+        Vr, Fr = _extruir_relieve(rel, zc, h)
+        # la capa de arriba de la medalla: el contorno con el relieve como agujeros
+        Vt, Ft = _extruir_relieve(base + [P[::-1] for P in rel if len(P) >= 3], zc, h, agrupar=True)
+        Vb, Fb = _juntar([_base(base, pie, 0.0, zc), (Vt, Ft)])
         piezas = [("MEDALLA", Vb, Fb), ("RELIEVE", Vr, Fr)]
+        alto_total = h
+    else:
+        Vb, Fb = _base(base, pie, 0.0, h)
+        Vr, Fr = _extruir_relieve(rel, h, h + r)
+        if o["colores"] == "uno":
+            piezas = [("MEDALLA",) + _juntar([(Vb, Fb), (Vr, Fr)])]
+        else:
+            piezas = [("MEDALLA", Vb, Fb), ("RELIEVE", Vr, Fr)]
+        alto_total = h + r
     info = {"centro": centro, "diametro_mm": o["diametro"], "alto_mm": round(m["alto"], 1),
-            "grosor_mm": round(h + r, 2), "letra_centro_mm": round(c_cap, 1) if c_cap else None,
-            "letra_textos_mm": round(min(caps), 1) if caps else None, "avisos": avisos}
-    return {"piezas": piezas, "info": info}
+            "grosor_mm": round(alto_total, 2), "letra_centro_mm": round(c_cap, 1) if c_cap else None,
+            "letra_textos_mm": round(min(caps), 1) if caps else None, "avisos": avisos,
+            "atras": bool(pie)}
+    return {"piezas": piezas, "info": info,
+            "formas": {"textos": textos, "estrellas": estrellas, "laureles": [P for g in laureles for P in g]}}
 
 
-def _extruir_relieve(polys, z0, z1):
+def _juntar(mallas):
+    V, F = [], []
+    for v, f in mallas:
+        n = len(V)
+        V += v
+        F += [(a + n, b + n, c + n) for a, b, c in f]
+    return V, F
+
+
+def _atras(o, m, base, paso):
+    """El texto de atrás, grabado (bajo relieve) en la cara que apoya en la cama y espejado
+    para que se lea al dar vuelta la medalla. Devuelve los contornos del grabado (o [])."""
+    l1, l2 = o["atras"], o["atras2"]
+    if not (l1 or l2):
+        return [], []
+    fid = o["fuente"]
+    rc = m["ri"] * 0.98
+    lineas = [t for t in (l1, l2) if t]
+    alto = rc * (0.30 if len(lineas) == 1 else 0.22)
+    polys, caps = [], []
+    for k, t in enumerate(lineas):
+        y = 0.0 if len(lineas) == 1 else (alto * 0.75 if k == 0 else -alto * 0.75)
+        ancho = 2 * math.sqrt(max(0.0, rc * rc - (abs(y) + alto / 2) ** 2)) * 0.92
+        p, c = texto_plano(t, fid, alto, 0.0, y, ancho)
+        polys += p
+        caps.append(c)
+    # espejado (se ve desde abajo) y del revés, así queda horario/antihorario al derecho
+    polys = _orientar([[(-x, y) for x, y in P] for P in polys])
+    avisos = []
+    if min(caps) < 2.5:
+        avisos.append("El texto de atrás queda de %.1f mm: acortalo para que se lea bien" % min(caps))
+    return polys, avisos
+
+
+def _base(contorno, grabado, z0, z1):
+    """La medalla de z0 a z1; con texto atrás, la primera parte lleva las letras caladas."""
+    if not grabado:
+        return tc.extruir(contorno, z0, z1)
+    prof = min(0.6, (z1 - z0) * 0.4)
+    Va, Fa = _extruir_relieve(contorno + [P[::-1] for P in grabado], z0, z0 + prof, agrupar=True)
+    Vb, Fb = _extruir_seguro(contorno, z0 + prof, z1)
+    return _juntar([(Va, Fa), (Vb, Fb)])
+
+
+def _unir(polys, res=0.05):
+    """La unión de contornos que se pisan (hojas y tallo, la pelota), en una grilla fina."""
+    xs = [x for P in polys for x, _ in P]
+    ys = [y for P in polys for _, y in P]
+    g = tc.Grilla(min(xs) - 0.3, min(ys) - 0.3, max(xs) + 0.3, max(ys) + 0.3, res)
+    M = g.llenar([P if _area(P) > 0 else P[::-1] for P in polys if len(P) >= 3])
+    f = tc.campo(M, g)
+    return [L for L in (tc._simplificar(L, res * 0.3) for L in tc.lazos(f, g)) if len(L) >= 3 and abs(_area(L)) > 1e-3]
+
+
+def _extruir_relieve(polys, z0, z1, agrupar=False):
     """Extruye el relieve. Los contornos se agrupan por quién está adentro de quién (las letras
-    con sus agujeros, los anillos); cada grupo es un sólido cerrado."""
+    con sus agujeros, los anillos); cada grupo es un sólido cerrado. Con agrupar, la orientación
+    se corrige por profundidad (afuera, agujero, isla…) antes de agrupar."""
     V, F = [], []
     polys = [P for P in polys if len(P) >= 3 and abs(_area(P)) > 1e-3]
+    if agrupar:
+        polys = _orientar(polys)
     # agujeros (horario) con el contorno antihorario más chico que los contiene
     afuera = sorted([P for P in polys if _area(P) > 0], key=_area)
     agujeros = [P for P in polys if _area(P) < 0]
@@ -492,13 +592,29 @@ def _extruir_relieve(polys, z0, z1):
                 G.append(H)
                 break
     for G in grupos:
-        v, f = tc.extruir(G, z0, z1)
-        if not _cerrada(f):
-            v, f = _por_grilla(G, z0, z1)
+        v, f = _extruir_seguro(G, z0, z1)
         n = len(V)
         V += v
         F += [(a + n, b + n, c + n) for a, b, c in f]
     return V, F
+
+
+def _extruir_seguro(G, z0, z1):
+    """Extruye un contorno con sus agujeros. Si la triangulación no cierra (vértices alineados
+    justo, como las bases planas de las letras), se reintenta con un corrimiento de una
+    millonésima de mm; si tampoco, en una grilla fina."""
+    v, f = tc.extruir(G, z0, z1)
+    if _cerrada(f):
+        return v, f
+    k = [0]
+
+    def mover(x, y):
+        k[0] += 1
+        return (x + 1e-6 * math.sin(k[0] * 12.9898), y + 1e-6 * math.cos(k[0] * 78.233))
+    v, f = tc.extruir([[mover(x, y) for x, y in P] for P in G], z0, z1)
+    if _cerrada(f):
+        return v, f
+    return _por_grilla(G, z0, z1)
 
 
 def _cerrada(F):
@@ -569,7 +685,10 @@ def construir(opts, solo=None):
            "cama_mm": cama, "total": sum(c for _, c in o["lista"]), "distintos": len(o["lista"]),
            "nombres": [{"nombre": n, "cantidad": c} for n, c in o["lista"]],
            "diametro_mm": o["diametro"], "alto_mm": round(m["alto"], 1), "grosor_mm": o["grosor"],
-           "relieve_mm": o["relieve"], "cambio_mm": o["grosor"] if o["colores"] == "relieve" else None,
+           "relieve_mm": o["relieve"] if o["colores"] != "ams" else 0, "cambio_mm": o["grosor"] if o["colores"] == "relieve" else None,
+           "capa_color_mm": o["capa_color"] if o["colores"] == "ams" else None,
+           "capas_color": int(round(o["capa_color"] / 0.2)) if o["colores"] == "ams" else None,
+           "atras": " / ".join(t for t in (o["atras"], o["atras2"]) if t),
            "cinta_mm": o["cinta"], "densidad": o["densidad"], "densidad_nombre": DENSIDADES[o["densidad"]][1],
            "avisos": avisos}
     return {"medallas": hechas, "reporte": rep, "opciones": o, "cama": cama}

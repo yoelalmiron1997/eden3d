@@ -802,3 +802,15 @@ dialog.modal::backdrop { background: rgba(5, 8, 9, .78); backdrop-filter: none; 
 .login-o::before, .login-o::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
 @media (max-width: 460px) { .login-registro { grid-template-columns: 1fr; } }
 .login-box label > .hint { display: inline; margin: 0 0 0 4px; font-size: 12px; }
+
+/* ---- vista en grande (doble clic) ---- */
+.stage.grande { position: fixed; inset: 12px; z-index: 950; min-height: 0; max-height: none; height: auto;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55); }
+.stage.grande { grid-template-rows: 1fr; }
+.stage.grande > .report { display: none; }
+.stage.grande .viewer { min-height: 0; }
+body.visor-grande { overflow: hidden; }
+.btn-achicar { position: absolute; right: 14px; bottom: 14px; z-index: 6; min-height: 34px; padding: 4px 12px;
+  background: color-mix(in srgb, var(--surface) 88%, transparent); }
+.btn-achicar[hidden] { display: none; }
+.btn-achicar kbd { font: inherit; font-size: 11px; opacity: .7; margin-left: 4px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }

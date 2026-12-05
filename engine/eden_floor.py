@@ -223,12 +223,120 @@ def polygon_area(pts):
 # EARCUT (port de mapbox/earcut, licencia ISC) — polígono con agujeros
 # ---------------------------------------------------------------------------
 class _N(object):
-    __slots__ = ("i", "x", "y", "prev", "next", "steiner")
+    __slots__ = ("i", "x", "y", "prev", "next", "steiner", "z", "prevZ", "nextZ")
 
     def __init__(self, i, x, y):
         self.i, self.x, self.y = i, x, y
         self.prev = self.next = None
         self.steiner = False
+        self.z = 0
+        self.prevZ = self.nextZ = None
+
+
+# índice espacial (curva z) para polígonos grandes, como el earcut de Mapbox: con cientos de
+# vértices (un disco con muchas letras caladas) la búsqueda de orejas deja de ser cuadrática
+_HASH = None                     # (min_x, min_y, inv_size) mientras se triangula uno grande
+
+
+def _z_order(x, y):
+    mx, my, inv = _HASH
+    x = int((x - mx) * inv)
+    y = int((y - my) * inv)
+    x = (x | (x << 8)) & 0x00FF00FF
+    x = (x | (x << 4)) & 0x0F0F0F0F
+    x = (x | (x << 2)) & 0x33333333
+    x = (x | (x << 1)) & 0x55555555
+    y = (y | (y << 8)) & 0x00FF00FF
+    y = (y | (y << 4)) & 0x0F0F0F0F
+    y = (y | (y << 2)) & 0x33333333
+    y = (y | (y << 1)) & 0x55555555
+    return x | (y << 1)
+
+
+def _index_curve(start):
+    p = start
+    while True:
+        if p.z == 0:
+            p.z = _z_order(p.x, p.y)
+        p.prevZ = p.prev
+        p.nextZ = p.next
+        p = p.next
+        if p is start:
+            break
+    p.prevZ.nextZ = None
+    p.prevZ = None
+    _sort_linked(p)
+
+
+def _sort_linked(lista):
+    """Merge sort de la lista por z (Simon Tatham), sobre prevZ/nextZ."""
+    in_size = 1
+    while True:
+        p = lista
+        lista = None
+        tail = None
+        merges = 0
+        while p:
+            merges += 1
+            q = p
+            p_size = 0
+            for _ in range(in_size):
+                p_size += 1
+                q = q.nextZ
+                if not q:
+                    break
+            q_size = in_size
+            while p_size > 0 or (q_size > 0 and q):
+                if p_size != 0 and (q_size == 0 or not q or p.z <= q.z):
+                    e = p
+                    p = p.nextZ
+                    p_size -= 1
+                else:
+                    e = q
+                    q = q.nextZ
+                    q_size -= 1
+                if tail:
+                    tail.nextZ = e
+                else:
+                    lista = e
+                e.prevZ = tail
+                tail = e
+            p = q
+        tail.nextZ = None
+        in_size *= 2
+        if merges <= 1:
+            return lista
+
+
+def _is_ear_hashed(ear):
+    a, b, c = ear.prev, ear, ear.next
+    if _area(a, b, c) >= 0:
+        return False
+    ax, bx, cx, ay, by, cy = a.x, b.x, c.x, a.y, b.y, c.y
+    x0, y0 = min(ax, bx, cx), min(ay, by, cy)
+    x1, y1 = max(ax, bx, cx), max(ay, by, cy)
+    min_z, max_z = _z_order(x0, y0), _z_order(x1, y1)
+
+    def tapa(p):
+        return (x0 <= p.x <= x1 and y0 <= p.y <= y1 and p is not a and p is not c and
+                _pit(ax, ay, bx, by, cx, cy, p.x, p.y) and _area(p.prev, p, p.next) >= 0)
+    p, n = ear.prevZ, ear.nextZ
+    while p and p.z >= min_z and n and n.z <= max_z:
+        if tapa(p):
+            return False
+        p = p.prevZ
+        if tapa(n):
+            return False
+        n = n.nextZ
+    while p and p.z >= min_z:
+        if tapa(p):
+            return False
+        p = p.prevZ
+    while n and n.z <= max_z:
+        if tapa(n):
+            return False
+        n = n.nextZ
+    return True
 
 
 def _area(p, q, r):
@@ -254,6 +362,10 @@ def _insert(i, x, y, last):
 def _remove(p):
     p.next.prev = p.prev
     p.prev.next = p.next
+    if p.prevZ:
+        p.prevZ.nextZ = p.nextZ
+    if p.nextZ:
+        p.nextZ.prevZ = p.prevZ
 
 
 def _linked(pts, idx, clockwise):
@@ -420,10 +532,12 @@ def _split_earcut(start, tris):
 def _earcut_linked(ear, tris, pss):
     if ear is None:
         return
+    if pss == 0 and _HASH:
+        _index_curve(ear)
     stop = ear
     while ear.prev is not ear.next:
         prev, nxt = ear.prev, ear.next
-        if _is_ear(ear):
+        if _is_ear_hashed(ear) if _HASH else _is_ear(ear):
             tris.append((prev.i, ear.i, nxt.i))
             _remove(ear)
             ear = nxt.next
@@ -506,5 +620,16 @@ def earcut(outer_pts, outer_idx, holes):
             rev = _split(br, h)
             _filter(rev, rev.next)
             node = _filter(br, br.next)
-    _earcut_linked(node, tris, 0)
+    global _HASH
+    total = len(outer_pts) + sum(len(pts) for pts, _ in holes)
+    if total > 80:
+        xs = [x for x, _ in outer_pts]
+        ys = [y for _, y in outer_pts]
+        mx, my = min(xs), min(ys)
+        tam = max(max(xs) - mx, max(ys) - my)
+        _HASH = (mx, my, 32767.0 / tam) if tam > 0 else None
+    try:
+        _earcut_linked(node, tris, 0)
+    finally:
+        _HASH = None
     return tris

@@ -31,13 +31,17 @@ specs:
     nivel: motor
     estado: activa
   - id: MED-003
-    titulo: Un color o el relieve de otro color
+    titulo: Un color, el relieve de otro color, o los dos colores en la misma capa
     descripcion: >
       En un color sale una sola pieza; en dos colores, la medalla y el relieve van separados y el
-      3MF ya asigna el relieve al filamento 2.
+      3MF ya asigna el relieve al filamento 2; en la misma capa (AMS lite de la A1 mini) todo queda
+      plano y los dos colores comparten las últimas capas.
     criterio: >
       "uno" da una pieza MEDALLA; "relieve" da MEDALLA (de 0 a grosor) y RELIEVE (de grosor a grosor
-      + relieve) con el cambio de filamento informado; en el 3MF el relieve va en el extrusor 2.
+      + relieve) con el cambio de filamento informado; "ams" da MEDALLA y RELIEVE con la misma altura
+      arriba (grosor), el relieve desde grosor - capa_color y la medalla calada justo donde va el
+      relieve (no se pisan); en el 3MF el relieve va en el extrusor 2; las estrellitas quedan a 3 mm
+      o más de los textos y de los laureles.
     prioridad: media
     nivel: motor
     estado: activa
@@ -66,4 +70,16 @@ specs:
       funcionan; la tarjeta del inicio abre el pop-up con el link a medallas.html; sin errores.
     prioridad: alta
     nivel: web
+    estado: activa
+  - id: MED-006
+    titulo: Texto atrás de la medalla
+    descripcion: >
+      Una o dos líneas grabadas en la cara de atrás (la que apoya en la cama), espejadas para que se
+      lean al dar vuelta la medalla.
+    criterio: >
+      Con texto atrás, la cara de abajo tiene las letras caladas 0,6 mm (o menos en medallas finas)
+      y se leen al derecho vistas desde atrás; las mallas siguen cerradas; si el texto queda muy
+      chico se avisa; el reporte lo nombra; una medalla con texto atrás se arma en menos de 1,5 s.
+    prioridad: media
+    nivel: motor
     estado: activa

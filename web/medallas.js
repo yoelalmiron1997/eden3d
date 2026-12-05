@@ -81,8 +81,8 @@ Object.defineProperty(state, "viewer", { get: () => ({
 
 // ------------------------------------------------------------------ opciones
 const SL = { diametro: [0, " mm"], borde: [1, " mm"], cinta: [0, " mm"], grosor: [1, " mm"], relieve: [1, " mm"],
-  separacion: [1, " mm"], densidad: [0, ""] };
-const TEXTOS = ["arriba", "arriba2", "abajo"];
+  capa_color: [1, " mm"], separacion: [1, " mm"], densidad: [0, ""] };
+const TEXTOS = ["arriba", "arriba2", "abajo", "atras", "atras2"];
 const CHECKS = ["laureles", "adornos"];
 // densidad poligonal: el motor manda los nombres (Baja … Máxima)
 const DENSIDAD = { 1: "Baja", 2: "Media", 3: "Alta", 4: "Muy alta", 5: "Máxima" };
@@ -168,8 +168,10 @@ function cambiarCantidad(k, delta) {
 }
 
 function colores(s) {
-  if (s.cambio_mm) return [["Dos colores", `relieve ${num(s.relieve_mm)} mm · cambio de filamento a los ${num(s.cambio_mm)} mm (en el 3MF ya va en el filamento 2)`, "f-colores"]];
-  return [["Un color", `relieve ${num(s.relieve_mm)} mm`, "f-colores"]];
+  const atras = s.atras ? [["Atrás", `«${esc(s.atras)}» grabado`, "f-atras", "minor"]] : [];
+  if (s.capa_color_mm) return [["Misma capa", `dos colores al ras en las últimas ${s.capas_color} capas (${num(s.capa_color_mm)} mm) · el relieve en el filamento 2`, "f-colores"], ...atras];
+  if (s.cambio_mm) return [["Dos colores", `relieve ${num(s.relieve_mm)} mm · cambio de filamento a los ${num(s.cambio_mm)} mm (en el 3MF ya va en el filamento 2)`, "f-colores"], ...atras];
+  return [["Un color", `relieve ${num(s.relieve_mm)} mm`, "f-colores"], ...atras];
 }
 
 function showReport(s) {
@@ -369,9 +371,13 @@ function pintarColores() {
 function ui() {
   const c = $("colores").value;
   $("color-letras").closest("label").hidden = c === "uno";
+  $("relieve-row").hidden = c === "ams";
+  $("capa-row").hidden = c !== "ams";
   $("colores-hint").textContent = c === "relieve"
     ? "La medalla de un color y el relieve (borde, textos, laureles y centro) de otro. En el 3MF el relieve ya viene en el filamento 2: con AMS sale solo; sin AMS, pausá en esa capa y cambiá el filamento."
-    : "Todo de un color (por ejemplo PLA seda dorado, plateado o bronce), con el relieve arriba.";
+    : c === "ams"
+      ? "Todo plano: los textos, los laureles y el centro van al ras, de otro color, en las últimas capas. Para la A1 mini con AMS lite: el 3MF ya trae el relieve en el filamento 2."
+      : "Todo de un color (por ejemplo PLA seda dorado, plateado o bronce), con el relieve arriba.";
   pintarColores();
 }
 
