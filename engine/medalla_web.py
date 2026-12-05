@@ -91,7 +91,7 @@ _MEMO = {}
 
 def _medalla_memo(centro, o):
     claves = ("fuente", "modelo", "arriba", "arriba2", "abajo", "diametro", "grosor", "relieve", "borde", "cinta",
-              "laureles", "adornos", "colores", "densidad")
+              "laureles", "adornos", "colores", "densidad", "capa_color", "atras", "atras2")
     k = (centro,) + tuple(o[c] for c in claves)
     if k not in _MEMO:
         if len(_MEMO) > 60:

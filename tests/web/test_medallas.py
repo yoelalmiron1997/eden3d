@@ -87,3 +87,52 @@ def test_tarjeta_medallas_en_el_inicio(browser, base_url):
     assert pg.locator(T % "popup-medallas").is_visible()
     assert pg.locator(T % "abrir-medallas").get_attribute("href") == "medallas.html"
     ctx.close()
+
+
+@pytest.mark.spec("MED-003", "MED-006")
+def test_misma_capa_y_texto_atras(browser, base_url):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = ctx.new_page()
+    errores = []
+    pg.on("pageerror", lambda e: errores.append(str(e)))
+    pg.goto(base_url + "medallas.html")
+    pg.wait_for_function(W + " && " + W + ".builds >= 1 && !" + W + ".busy", timeout=READY_MS)
+    assert pg.locator("#relieve-row").is_visible() and not pg.locator("#capa-row").is_visible()
+    b = pg.evaluate(W + ".builds")
+    pg.locator(T % "sel-colores").select_option("ams")
+    esperar(pg, b)
+    assert pg.locator("#capa-row").is_visible() and not pg.locator("#relieve-row").is_visible()
+    assert pg.evaluate(W + ".viewer.meshes") == ["MEDALLA", "RELIEVE"]
+    assert "al ras" in pg.locator(T % "f-colores").inner_text()
+    b = pg.evaluate(W + ".builds")
+    pg.locator(T % "inp-atras").fill("JUAN PÉREZ")
+    esperar(pg, b)
+    assert pg.evaluate(W + ".summary.atras") == "JUAN PÉREZ"
+    assert "JUAN PÉREZ" in pg.locator(T % "f-atras").inner_text()
+    assert not errores, errores
+    ctx.close()
+
+
+@pytest.mark.spec("VIS-008")
+@pytest.mark.parametrize("pagina,estado", [("medallas.html", "__medallas"), ("chapita.html", "__chapita")])
+def test_doble_clic_agranda_la_vista(browser, base_url, pagina, estado):
+    ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    pg = ctx.new_page()
+    pg.goto(base_url + pagina)
+    pg.wait_for_function("(e) => window[e] && window[e].builds >= 1 && !window[e].busy", arg=estado, timeout=READY_MS)
+    chico = pg.locator("#viewer canvas").bounding_box()
+    pg.locator("#viewer").dblclick(position={"x": 200, "y": 200})
+    pg.wait_for_function("document.querySelector('.stage').classList.contains('grande')")
+    pg.wait_for_timeout(400)
+    grande = pg.locator("#viewer canvas").bounding_box()
+    assert grande["width"] > chico["width"] and grande["height"] > chico["height"]
+    assert grande["width"] >= 1280 - 40 and pg.locator(T % "vista-achicar").is_visible()
+    pg.keyboard.press("Escape")
+    pg.wait_for_function("!document.querySelector('.stage').classList.contains('grande')")
+    pg.locator("#viewer").dblclick(position={"x": 200, "y": 200})
+    pg.wait_for_function("document.querySelector('.stage').classList.contains('grande')")
+    pg.locator(T % "vista-achicar").click()
+    pg.wait_for_function("!document.querySelector('.stage').classList.contains('grande')")
+    pg.wait_for_timeout(400)
+    assert abs(pg.locator("#viewer canvas").bounding_box()["width"] - chico["width"]) < 2
+    ctx.close()

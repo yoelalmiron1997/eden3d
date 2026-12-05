@@ -144,3 +144,63 @@ def test_descargas_y_cotizador():
     p = mw.build_placa(dict(o, placa=0))["summary"]
     assert p["valid"] and p["total"] == len(s["placas"][0])
     assert mw.info()["modelos"][0]["id"] == "numero"
+
+
+@pytest.mark.spec("MED-003")
+def test_misma_capa_al_ras_y_sin_pisarse():
+    o = mc.opciones({"colores": "ams", "centros": "1", "capa_color": 0.6})
+    t = time.time()
+    h = mc.medalla("1", o)
+    assert time.time() - t < 3.0
+    (n1, Vb, Fb), (n2, Vr, Fr) = h["piezas"]
+    assert ew.mesh_check(Fb)["closed"] and ew.mesh_check(Fr)["closed"]
+    assert max(z(Vb)) == pytest.approx(3.0) and max(z(Vr)) == pytest.approx(3.0)
+    assert min(z(Vr)) == pytest.approx(2.4)
+    # la medalla está calada donde va el relieve: arriba, medalla + relieve = el disco entero
+    def vol(V, F, z0):
+        tot = 0.0
+        for a, b, c in F:
+            A, B, C = V[a], V[b], V[c]
+            if min(A[2], B[2], C[2]) < z0 - 1e-6:
+                continue
+            tot += (A[0] * (B[1] * C[2] - C[1] * B[2]) - A[1] * (B[0] * C[2] - C[0] * B[2]) + A[2] * (B[0] * C[1] - C[0] * B[1])) / 6.0
+        return tot
+    Vl, Fl = mc._base(mc._contorno(o, mc.medidas(o), 0.5), [], 0.0, 3.0)
+    assert vol(Vb, Fb, -1) + vol(Vr, Fr, -1) == pytest.approx(vol(Vl, Fl, -1), rel=0.005)
+    rep = mc.construir({"colores": "ams", "centros": "1"})["reporte"]
+    assert rep["capas_color"] == 3 and rep["relieve_mm"] == 0
+    assert mc.opciones({"colores": "ams", "grosor": 2, "capa_color": 1.2})["capa_color"] == pytest.approx(1.0)
+
+
+@pytest.mark.spec("MED-003")
+@pytest.mark.parametrize("arriba2", ["LA GLORIA", ""])
+def test_estrellitas_separadas_de_los_textos(arriba2):
+    h = mc.medalla("1", mc.opciones({"centros": "1", "arriba2": arriba2}))
+    f = h["formas"]
+    assert len(f["estrellas"]) == 4
+
+    def lejos(A, B):
+        return min(math.hypot(a[0] - b[0], a[1] - b[1]) for P in A for a in P[::2] for Q in B for b in Q[::2])
+    for E in f["estrellas"]:
+        assert lejos([E], f["textos"]) >= 2.5
+        assert lejos([E], f["laureles"]) >= 0.8
+
+
+@pytest.mark.spec("MED-006")
+def test_texto_atras_grabado_y_espejado():
+    o = mc.opciones({"centros": "1", "atras": "JUAN", "atras2": "2026"})
+    t = time.time()
+    h = mc.medalla("1", o)
+    assert time.time() - t < 1.5
+    V, F = h["piezas"][0][1], h["piezas"][0][2]
+    assert ew.mesh_check(F)["closed"] and h["info"]["atras"]
+    # hay caras en z = 0.6 (el fondo de las letras caladas) y la base sigue en z = 0
+    zs = {round(v[2], 3) for v in V}
+    assert 0.0 in zs and 0.6 in zs
+    # espejado: la "J" (primera letra) queda a la derecha vista desde arriba
+    polys, _ = mc._atras(o, mc.medidas(o), None, 0.5)
+    xs_j = [x for x, _ in polys[0]]
+    assert min(xs_j) > 0
+    sin = mc.medalla("1", mc.opciones({"centros": "1"}))
+    assert not sin["info"]["atras"]
+    assert mc.construir({"centros": "1", "atras": "JUAN"})["reporte"]["atras"] == "JUAN"

@@ -115,6 +115,7 @@ export class Viewer {
       uniforms: { uCut: { value: 1e6 }, uLayer: { value: LAYER_MM } } };
     this.setupPointer();
     this.mountVistas(host);
+    this.montarGrande(host);
 
     new ResizeObserver(() => this.resize()).observe(host);
     this.resize();
@@ -163,6 +164,38 @@ export class Viewer {
     this.scene.environment = null;            // sin reflejos de entorno
     this.minFrameMs = 500;                    // el agua se sigue moviendo, a 2 cuadros/s
     this.resize();
+  }
+
+  // doble clic en la vista: la pieza en grande (casi toda la pantalla) para girarla cómodo;
+  // doble clic de nuevo, Esc o el botón la devuelven a su lugar
+  montarGrande(host) {
+    const caja = host.closest(".stage") || host;
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-achicar";
+    btn.dataset.testid = "vista-achicar";
+    btn.setAttribute("aria-label", "Volver al tamaño normal");
+    btn.innerHTML = "✕ Achicar <kbd>Esc</kbd>";
+    btn.hidden = true;
+    caja.appendChild(btn);
+    host.title = host.title || "Doble clic: ver en grande";
+    const poner = (on) => {
+      if (on === caja.classList.contains("grande")) return;
+      caja.classList.toggle("grande", on);
+      document.body.classList.toggle("visor-grande", on);
+      btn.hidden = !on;
+      this.grande = on;
+      requestAnimationFrame(() => this.resize());
+    };
+    this.ponerGrande = poner;
+    host.addEventListener("dblclick", (e) => {
+      if (e.target.closest && e.target.closest("button, a, input, select")) return;
+      poner(!caja.classList.contains("grande"));
+    });
+    btn.addEventListener("click", () => poner(false));
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape" && caja.classList.contains("grande") && !document.querySelector("dialog[open]")) poner(false);
+    });
   }
 
   resize() {

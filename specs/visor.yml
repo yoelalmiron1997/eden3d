@@ -87,3 +87,14 @@ specs:
     prioridad: media
     nivel: web
     estado: activa
+  - id: VIS-008
+    titulo: Doble clic para ver la pieza en grande
+    descripcion: >
+      En cualquier generador, doble clic sobre la vista 3D la agranda a casi toda la pantalla para
+      girarla cómodo; doble clic de nuevo, Esc o el botón "Achicar" la devuelven a su lugar.
+    criterio: >
+      Al agrandar, la vista ocupa la ventana (menos un margen), el lienzo se redimensiona y el
+      reporte se esconde; al achicar vuelve todo como estaba; Esc no la achica si hay un diálogo abierto.
+    prioridad: media
+    nivel: web
+    estado: activa
