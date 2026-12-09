@@ -10,6 +10,7 @@ propias licencias:
 | three.js (visor 3D), OrbitControls, RoomEnvironment y GroundedSkybox | 0.170.0 | MIT | https://github.com/mrdoob/three.js |
 | jsPDF (guía de uso en PDF) | 4.2.1 | MIT | https://github.com/parallax/jsPDF |
 | supabase-js (login y roles) | 2.58.0 | MIT | https://github.com/supabase/supabase-js |
+| earcut (triangulación del llavero desde tu logo, dentro de `logo-motor.js` con su aviso) | 2.2.4 | ISC | https://github.com/mapbox/earcut |
 | Foto 360° "Chinese Garden" (escenario Jardín, `assets/escenarios/jardin_chino.jpg`) | 2k | CC0 1.0 (dominio público) | Poly Haven — https://polyhaven.com/a/chinese_garden |
 
 Para los tests y la integración continua se usan, sin distribuirse con la web:

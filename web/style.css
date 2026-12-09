@@ -814,3 +814,35 @@ body.visor-grande { overflow: hidden; }
   background: color-mix(in srgb, var(--surface) 88%, transparent); }
 .btn-achicar[hidden] { display: none; }
 .btn-achicar kbd { font: inherit; font-size: 11px; opacity: .7; margin-left: 4px; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+
+/* ---- llavero desde tu logo ---- */
+.lg-drops { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.lg-drop { position: relative; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 1px dashed var(--line); background: color-mix(in srgb, var(--bg) 70%, var(--surface)); cursor: pointer;
+  color: var(--muted); font-size: 13px; padding: 10px; transition: border-color .15s; }
+.lg-drop:hover, .lg-drop.over, .lg-drop:focus-within { border-color: var(--lima, #c5f05b); color: var(--ink); }
+.lg-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.lg-drop img { position: absolute; inset: 8px; width: calc(100% - 16px); height: calc(100% - 16px); object-fit: contain; }
+.lg-tag { position: absolute; left: 6px; top: 6px; z-index: 1; font-size: 11px; font-weight: 700; letter-spacing: .1em;
+  text-transform: uppercase; background: var(--surface); color: var(--ink); padding: 3px 6px; }
+.lg-x { position: absolute; right: 6px; top: 6px; z-index: 2; min-height: 0; width: 26px; height: 26px; padding: 0; line-height: 1; }
+.lg-ia { border: 1px solid var(--line); padding: 8px 12px; background: color-mix(in srgb, var(--bg) 60%, var(--surface)); }
+.lg-ia summary { cursor: pointer; font-weight: 700; }
+.lg-ia p { font-size: 13px; color: var(--muted); margin: 8px 0; }
+.lg-ia textarea { width: 100%; font-size: 12.5px; resize: vertical; }
+.lg-ia label { margin-top: 8px; }
+.lg-copiar { width: 100%; margin-top: 6px; }
+.lg-ejemplos { display: flex; gap: 10px; }
+.lg-ejemplos figure { margin: 0; flex: 1; text-align: center; font-size: 12px; color: var(--muted); }
+.lg-ejemplos img { width: 100%; height: auto; display: block; }
+.lg-pal { display: flex; flex-direction: column; gap: 6px; }
+.lg-sw { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; font-size: 13px; }
+.lg-sw input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); background: none; cursor: pointer; }
+.lg-sw code { color: var(--muted); font-size: 12px; }
+.lg-caras { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; max-width: 560px; }
+.lg-caras figure { margin: 0; text-align: center; font-size: 12px; color: var(--muted); }
+.lg-caras canvas { width: 100%; aspect-ratio: 1; display: block; background: color-mix(in srgb, var(--bg) 80%, #888); }
+.lg-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; border: 1px solid var(--line); }
+.lg-guia { margin-top: 12px; font-size: 13px; }
+.lg-guia summary { cursor: pointer; font-weight: 700; }
+.lg-guia ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }

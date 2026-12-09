@@ -668,13 +668,13 @@ def test_inicio_catalogo_buscador_y_filtros(browser, base_url):
     page = open_app(browser, base_url, path="", role="visitante")
     page.evaluate("try { localStorage.setItem('tb-popup-macetas', '1') } catch (e) {}")
     page.reload()
-    rutas = {h: page.locator(T % ("ir-" + h)).get_attribute("href") for h in ("macetas", "mate", "sopa", "topper", "chapita", "trofeo", "banda", "llaveros", "medallas")}
+    rutas = {h: page.locator(T % ("ir-" + h)).get_attribute("href") for h in ("macetas", "mate", "sopa", "topper", "chapita", "trofeo", "banda", "llaveros", "medallas", "logo")}
     assert rutas == {"macetas": "macetas.html", "mate": "mate.html", "sopa": "sopa.html", "topper": "topper.html",
                      "chapita": "chapita.html", "trofeo": "trofeo.html", "banda": "banda.html",
-                     "llaveros": "llaveros.html", "medallas": "medallas.html"}
-    assert page.locator(T % "indice" + " a").count() == 9
+                     "llaveros": "llaveros.html", "medallas": "medallas.html", "logo": "logo.html"}
+    assert page.locator(T % "indice" + " a").count() == 10
     visibles = lambda: page.locator(".tb-card:not([hidden])").count()
-    assert visibles() == 9 and page.locator(T % "contador").inner_text() == "9"
+    assert visibles() == 10 and page.locator(T % "contador").inner_text() == "10"
     page.locator(T % "filtro-impresion").click()
     assert visibles() == 2 and page.locator(T % "filtro-impresion").get_attribute("aria-pressed") == "true"
     page.locator(T % "buscar").fill("polimero")                  # sin tilde, con filtro: sólo el mate
@@ -682,7 +682,7 @@ def test_inicio_catalogo_buscador_y_filtros(browser, base_url):
     page.locator(T % "filtro-entretenimiento").click()
     assert visibles() == 0 and page.locator(T % "sin-resultados").is_visible()
     page.locator("#tb-limpiar").click()
-    assert visibles() == 9 and not page.locator(T % "sin-resultados").is_visible()
+    assert visibles() == 10 and not page.locator(T % "sin-resultados").is_visible()
     # logo original: no gira; el del navbar quieto y el del hero flota
     anim = lambda t: page.evaluate("(e) => getComputedStyle(e).animationName", page.locator(T % t).element_handle())
     for t in ("logo-nav", "logo-hero"):
@@ -723,7 +723,7 @@ def test_inicio_celular_y_tablet(browser, base_url):
                             "try { localStorage.setItem('tb-popup-macetas', '1') } catch (e) {}")
         page = ctx.new_page()
         page.goto(base_url)
-        page.wait_for_function("document.querySelectorAll('.tb-card').length === 9")
+        page.wait_for_function("document.querySelectorAll('.tb-card').length === 10")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), w
         assert page.evaluate("getComputedStyle(document.querySelector('.tb-iso-hero')).animationName") == "none"
         menu = page.locator("#tb-menu")
