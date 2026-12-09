@@ -92,6 +92,15 @@ export const HERRAMIENTAS = [
     testImagen: "tool-imagen-medallas", foco: "50% 40%",
     etiqueta: { icono: "destello", texto: "Nuevo" }, rubros: [{ icono: "lapiz", texto: "Personalización" }, { icono: "cubo", texto: "Por cantidad" }],
   },
+  {
+    id: "logo", ruta: "logo.html", modal: "logo-modal", categoria: "personalizacion",
+    nombre: "Llavero desde tu logo", corto: "Llavero desde tu logo",
+    descripcion: "Subí el logo redondo de tu marca y el de atrás: sale el llavero de dos caras, plano o en relieve, para la A1 mini.",
+    imagen: "assets/herramientas/miniaturas/logo_600.webp", imagen2x: "assets/herramientas/miniaturas/logo.webp",
+    alt: "Dos llaveros redondos impresos en 3D: el frente celeste dice Santa Teresita, Costa Acuática, con un pulpo rojo, y el dorso tiene el ícono de Instagram y el usuario Costa.acuatica, sobre una mesa de madera",
+    testImagen: "tool-imagen-logo", foco: "50% 50%",
+    etiqueta: { icono: "destello", texto: "Nuevo" }, rubros: [{ icono: "lapiz", texto: "Personalización" }, { icono: "cubo", texto: "Multicolor" }],
+  },
 ];
 
 export const REDES = [

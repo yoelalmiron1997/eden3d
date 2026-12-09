@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <script>try{var t=localStorage.getItem("tb-tema");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Llavero desde tu logo · TecnoBear</title>
+  <meta name="description" content="Subí el logo redondo de tu marca (frente y dorso) y bajá un llavero multicolor de dos caras, plano o en relieve, listo para la Bambu Lab A1 mini con AMS lite.">
+  <meta name="copyright" content="© TecnoBear — Yoel Almirón. Todos los derechos reservados.">
+  <meta name="theme-color" content="#090E0F">
+  <link rel="icon" href="assets/marca/logo-tecnobear.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three/three.module.js",
+                   "three/addons/": "./vendor/three/addons/" } }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <a class="brand" href="./" aria-label="Herramientas de TecnoBear, inicio" data-testid="link-home">
+      <img class="brand-logo" src="assets/marca/logo-tecnobear.svg" alt="" width="36" height="36"><span class="brand-tb">TecnoBear</span><span class="brand-sub">Llavero desde tu logo</span>
+    </a>
+    <nav class="nav">
+      <a href="./" class="hide-sm">Inicio</a>
+      <a href="./#herramientas" class="hide-sm">Herramientas</a>
+      <a href="calidad/" data-testid="link-calidad" class="solo-admin">Calidad</a>
+      <span id="account" class="account"></span>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <section class="panel" aria-label="Configuración">
+      <div class="status" data-testid="estado" role="status" aria-live="polite">Subí el logo del frente o probá con el ejemplo.</div>
+
+      <fieldset class="sec" data-sec="imagenes">
+        <legend>Imágenes</legend>
+        <div class="lg-drops">
+          <label class="lg-drop" id="drop0" data-testid="drop-frente"><span class="lg-tag">Frente</span><span class="lg-ph">Tocá o arrastrá el logo</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp" id="file0" data-testid="inp-frente"></label>
+          <label class="lg-drop" id="drop1" data-testid="drop-dorso"><span class="lg-tag">Dorso</span><span class="lg-ph">Opcional: Instagram, WhatsApp, web…</span>
+            <input type="file" accept="image/png,image/jpeg,image/webp" id="file1" data-testid="inp-dorso"></label>
+        </div>
+        <button type="button" id="ejemplo" data-testid="btn-ejemplo">Probar con el ejemplo</button>
+        <p class="hint small">Logos redondos con aro oscuro, tipo sticker, de hasta 4 colores planos. El aro se rehace fino y el dorso se espeja solo para que se lea al dar vuelta el llavero.</p>
+        <details class="lg-ia" data-testid="ayuda-chatgpt">
+          <summary>¿No tenés el logo así? Pedíselo a ChatGPT</summary>
+          <p>Pedile a ChatGPT (o a otro generador de imágenes) que te arme el logo con este estilo. Cambiá lo que está entre corchetes y subí la imagen que te dé.</p>
+          <div class="lg-ejemplos">
+            <figure><img src="assets/herramientas/logo/ejemplo-frente.webp" alt="Ejemplo de frente: logo redondo celeste con aro negro, el texto Costa Acuática y un pulpo rojo" width="140" height="140" loading="lazy"><figcaption>Frente</figcaption></figure>
+            <figure><img src="assets/herramientas/logo/ejemplo-dorso.webp" alt="Ejemplo de dorso: círculo celeste con aro negro, el ícono de Instagram y el usuario Costa.acuatica" width="140" height="140" loading="lazy"><figcaption>Dorso</figcaption></figure>
+          </div>
+          <label>Para el frente
+            <textarea id="prompt-frente" data-testid="prompt-frente" rows="7" readonly>Diseñá un logo redondo estilo sticker para imprimir en 3D como llavero. Un círculo con un aro negro grueso alrededor y adentro un fondo de un solo color plano [celeste]. Arriba, en arco, el texto «[CIUDAD]»; en el centro el nombre «[MI MARCA]» en letras redondeadas y gruesas, blancas con contorno negro; abajo un dibujo simple de [un pulpo rojo] con contornos negros gruesos. Máximo 4 colores planos en total contando el negro y el blanco: sin degradados, sin sombras, sin brillos difusos ni texturas, y sin detalles finos. Fuera del círculo, fondo blanco liso. Imagen cuadrada, el círculo ocupando casi todo.</textarea></label>
+          <button type="button" class="lg-copiar" data-copiar="prompt-frente" data-testid="copiar-frente">Copiar el texto del frente</button>
+          <label>Para el dorso
+            <textarea id="prompt-dorso" data-testid="prompt-dorso" rows="5" readonly>Ahora hacé el dorso con el mismo estilo exacto: el mismo aro negro y el mismo fondo [celeste] plano. En el centro el ícono de [Instagram] en negro, grueso, y debajo el usuario «[@miusuario]» en letras redondeadas blancas con contorno negro. Mismos colores que el frente, sin degradados ni sombras, fondo blanco fuera del círculo, imagen cuadrada.</textarea></label>
+          <button type="button" class="lg-copiar" data-copiar="prompt-dorso" data-testid="copiar-dorso">Copiar el texto del dorso</button>
+        </details>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="estilo">
+        <legend>Estilo</legend>
+        <div class="seg" id="modo" role="radiogroup" aria-label="Plano o en relieve" data-testid="sel-modo">
+          <button type="button" role="radio" data-modo="plano" data-testid="modo-plano" aria-pressed="true">Misma capa</button>
+          <button type="button" role="radio" data-modo="relieve" data-testid="modo-relieve" aria-pressed="false">En relieve</button>
+        </div>
+        <p class="hint small" id="modo-hint"></p>
+        <label class="slider" id="relieve-row" title="Cuánto sobresalen los textos y el dibujo sobre el fondo del frente" hidden><span>Relieve</span>
+          <input type="range" id="relieve" data-testid="sl-relieve" min="0.4" max="2" step="0.2" value="0.8">
+          <output id="o-relieve">0,8 mm</output></label>
+        <label class="check" id="escalonado-row" hidden><input type="checkbox" id="escalonado" data-testid="chk-escalonado" checked> Escalonado (los contornos a media altura)</label>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="colores">
+        <legend>Colores</legend>
+        <label>Cantidad de colores <span class="hint">(la A1 mini con AMS lite lleva hasta 4)</span>
+          <select id="k" data-testid="sel-colores"><option value="2">2</option><option value="3">3</option><option value="4" selected>4</option></select></label>
+        <div class="lg-pal" id="pal" data-testid="paleta"></div>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="medidas">
+        <legend>Medidas</legend>
+        <label class="slider"><span>Diámetro</span>
+          <input type="range" id="diam" data-testid="sl-diametro" min="40" max="80" step="1" value="60">
+          <output id="o-diam">60 mm</output></label>
+        <label class="slider" title="El aro oscuro de afuera"><span>Contorno</span>
+          <input type="range" id="outline" data-testid="sl-contorno" min="0.4" max="2" step="0.1" value="0.8">
+          <output id="o-outline">0,8 mm</output></label>
+        <label class="slider" title="Las capas de cada cara que llevan los colores"><span>Capa de color</span>
+          <input type="range" id="tColor" data-testid="sl-capa" min="0.4" max="1.2" step="0.2" value="0.6">
+          <output id="o-tColor">0,6 mm</output></label>
+        <label class="slider" title="El relleno del medio, del color del contorno"><span>Núcleo</span>
+          <input type="range" id="tCore" data-testid="sl-nucleo" min="0.8" max="3" step="0.2" value="1.8">
+          <output id="o-tCore">1,8 mm</output></label>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="agujero">
+        <legend>Agujero</legend>
+        <label class="check"><input type="checkbox" id="holeOn" data-testid="chk-agujero" checked> Agujero para la argolla</label>
+        <label class="slider"><span>Diámetro</span>
+          <input type="range" id="holeD" data-testid="sl-agujero" min="2.5" max="6" step="0.1" value="3">
+          <output id="o-holeD">3,0 mm</output></label>
+        <label class="slider" title="El aro oscuro alrededor del agujero"><span>Borde</span>
+          <input type="range" id="holeRim" data-testid="sl-borde-agujero" min="0" max="1.2" step="0.1" value="0.5">
+          <output id="o-holeRim">0,5 mm</output></label>
+        <label class="slider" title="Aire entre el agujero, el contorno y el dibujo"><span>Separación</span>
+          <input type="range" id="holeGap" data-testid="sl-separacion" min="0.3" max="2" step="0.1" value="0.5">
+          <output id="o-holeGap">0,5 mm</output></label>
+        <label class="slider"><span>Bajarlo</span>
+          <input type="range" id="holeDown" data-testid="sl-bajar" min="0" max="8" step="0.1" value="0">
+          <output id="o-holeDown">0,0 mm</output></label>
+        <p class="hint small">Va debajo del contorno. Si choca con el dibujo, el dibujo se achica lo justo para que no se toquen.</p>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="dibujo" data-closed-mobile>
+        <legend>Dibujo</legend>
+        <label class="check"><input type="checkbox" id="auto" data-testid="chk-auto" checked> Tamaño automático (lo más grande posible)</label>
+        <label class="slider"><span>Frente</span>
+          <input type="range" id="s0" data-testid="sl-frente" min="60" max="100" step="0.5" value="100" disabled>
+          <output id="o-s0">100 %</output></label>
+        <label class="slider"><span>Dorso</span>
+          <input type="range" id="s1" data-testid="sl-dorso" min="60" max="100" step="0.5" value="100" disabled>
+          <output id="o-s1">100 %</output></label>
+      </fieldset>
+
+      <fieldset class="sec" data-sec="vista" data-closed-mobile>
+        <legend>Vista</legend>
+        <div class="seg seg4" id="scenes" role="radiogroup" aria-label="Escenario" data-testid="escenarios"></div>
+      </fieldset>
+
+      <div class="actions">
+        <div class="row3 even">
+          <button type="button" id="dl3mf" class="primary" data-testid="btn-3mf" disabled>3MF</button>
+          <button type="button" id="dlstl" data-testid="btn-stl" disabled>STL</button>
+          <button type="button" id="photo" data-testid="btn-foto" disabled>Foto</button>
+        </div>
+      </div>
+    </section>
+
+    <div class="column">
+    <section class="stage" aria-label="Vista 3D">
+      <div id="viewer" class="viewer" data-testid="visor"></div>
+      <div class="busy" id="busy" hidden><span class="spinner"></span><span id="busy-text">Calculando…</span></div>
+      <article class="report" data-testid="reporte" aria-live="polite">
+        <h2 id="sku" data-testid="sku">—</h2>
+        <dl id="facts"></dl>
+        <div class="lg-caras" data-testid="caras">
+          <figure><canvas id="cv0" width="480" height="480" data-testid="cara-frente"></canvas><figcaption>Frente</figcaption></figure>
+          <figure><canvas id="cv1" width="480" height="480" data-testid="cara-dorso"></canvas><figcaption>Dorso (dado vuelta)</figcaption></figure>
+        </div>
+        <ul id="warnings" class="warnings" data-testid="avisos"></ul>
+        <details class="lg-guia">
+          <summary>Cómo imprimirlo en la A1 mini</summary>
+          <ol>
+            <li>Abrí el <strong>3MF</strong> en Bambu Studio: cada parte ya viene en su filamento (1, 2, 3, 4).</li>
+            <li>Cargá en el AMS lite los colores de la lista y asignalos a esos filamentos.</li>
+            <li>Perfil <strong>0,20 mm Standard</strong>, boquilla 0,4. El dorso va contra la cama: con la placa texturizada sale con lindo acabado.</li>
+            <li>Si el 3MF no te trae los colores, importá todos los <strong>STL</strong> juntos y aceptá cargarlos como un solo objeto con varias partes.</li>
+          </ol>
+        </details>
+      </article>
+    </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <p data-testid="licencia">© 2026 TecnoBear — Yoel Almirón. Todos los derechos reservados.
+      Descargas solo para <strong>uso personal</strong>: no se pueden vender ni compartir. <a href="licencia.html">Licencia</a>.</p>
+    <p class="muted">Tus imágenes no se suben a ningún lado: todo corre en tu navegador · triangulación earcut (ISC, Mapbox) · <span id="build-id">web</span></p>
+  </footer>
+
+  <script type="module" src="logo.js"></script>
+</body>
+</html>

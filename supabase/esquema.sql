@@ -193,7 +193,7 @@ $$;
 
 create or replace function public.herramienta_valida(h text)
 returns boolean language sql immutable as $$
-  select h in ('macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo', 'banda', 'llaveros', 'medallas');
+  select h in ('macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo', 'banda', 'llaveros', 'medallas', 'logo');
 $$;
 
 create or replace function public.hoy_ar()

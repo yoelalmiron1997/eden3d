@@ -1,0 +1,52 @@
+area: Llavero desde tu logo
+prefijo: LOG
+specs:
+  - id: LOG-001
+    titulo: El llavero de dos caras desde el logo
+    descripcion: >
+      Se sube el logo redondo tipo sticker del frente y, si se quiere, otro para el dorso. El
+      generador toma una paleta común (hasta 4 colores, uno por filamento del AMS lite), saca el
+      aro original del logo y lo rehace con el contorno elegido, y espeja el dorso para que se lea
+      al dar vuelta el llavero.
+    criterio: >
+      Con el ejemplo salen 4 filamentos (fondo = 1, oscuro = 2); el 3MF trae el núcleo, el dorso
+      y el frente como partes cerradas, cada una con su filamento en model_settings.config; sin
+      dorso el núcleo llega a la cama; todo corre en el navegador (las imágenes no se suben).
+    prioridad: alta
+    nivel: web
+    estado: activa
+  - id: LOG-002
+    titulo: Agujero debajo del contorno sin tocar el dibujo
+    descripcion: >
+      El agujero para la argolla va arriba, debajo del contorno, con su borde oscuro. Con el tamaño
+      automático el dibujo de cada cara se achica lo justo para dejar la separación pedida.
+    criterio: >
+      Con el tamaño automático ningún píxel de color distinto del fondo queda a menos de la
+      separación del borde del agujero; el dorso sólo se achica si hace falta; se puede bajar el
+      agujero y fijar el tamaño a mano (y entonces se avisa si choca).
+    prioridad: alta
+    nivel: web
+    estado: activa
+  - id: LOG-003
+    titulo: Misma capa o en relieve
+    descripcion: >
+      "Misma capa": los colores van al ras en las últimas capas de cada cara. "En relieve": en el
+      frente el fondo queda abajo y los demás colores sobresalen (con "escalonado" el oscuro a
+      media altura); el dorso, contra la cama, siempre plano.
+    criterio: >
+      En relieve la pieza es más alta que en misma capa exactamente el relieve elegido y el fondo
+      del frente no sube; el dorso no cambia entre los dos modos.
+    prioridad: alta
+    nivel: web
+    estado: activa
+  - id: LOG-004
+    titulo: Ejemplo y texto para pedirle el logo a ChatGPT
+    descripcion: >
+      Un botón carga el ejemplo (frente y dorso de Costa Acuática) y una ayuda muestra las dos
+      imágenes y el texto para pedirle a ChatGPT un logo con el mismo estilo, con botón de copiar.
+    criterio: >
+      "Probar con el ejemplo" arma el llavero sin subir nada; la ayuda trae los dos textos y las
+      dos imágenes de ejemplo; la tarjeta "Llavero desde tu logo" está en el inicio con su pop-up.
+    prioridad: media
+    nivel: web
+    estado: activa

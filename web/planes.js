@@ -9,7 +9,7 @@ import { conexion, onAuth, snapshot } from "./auth.js";
 
 export const LIMITE_DIARIO = 5;
 export const MAX_DISENOS = 5;
-export const HERRAMIENTAS = ["macetas", "mate", "sopa", "topper", "chapita", "trofeo", "banda", "llaveros", "medallas"];
+export const HERRAMIENTAS = ["macetas", "mate", "sopa", "topper", "chapita", "trofeo", "banda", "llaveros", "medallas", "logo"];
 export const MSG_LIMITE = `Llegaste a las ${LIMITE_DIARIO} descargas de hoy en esta herramienta. Con Premium descargás sin límite; con la cuenta gratis se renuevan a las 00:00.`;
 export const MSG_DISENOS = `Ya tenés ${MAX_DISENOS} diseños guardados en esta herramienta: borrá uno para guardar otro.`;
 
