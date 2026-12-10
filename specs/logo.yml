@@ -50,3 +50,18 @@ specs:
     prioridad: media
     nivel: web
     estado: activa
+  - id: LOG-005
+    titulo: Bordes lisos (sin escalones de la grilla)
+    descripcion: >
+      Los contornos de cada color salen de un campo suave interpolado (no de la grilla en
+      escalones), el disco y el agujero son círculos exactos, las manchitas de color sueltas de
+      menos de ~0,6 mm² pasan al color de al lado y los contornos se simplifican: el slicer recibe
+      curvas lisas, con pocos vértices, y no hace una retracción por cada escalón.
+    criterio: >
+      El borde del núcleo no tiene ningún quiebre de más de 20°; en los colores, menos del 5 % de
+      los vértices son zigzag de la grilla (un quiebre de más de 20° seguido, a menos de 0,4 mm, de
+      otro para el otro lado; antes eran entre el 66 % y el 88 %) y el tramo promedio pasa de 0,3 mm; todas las partes siguen cerradas; los
+      colores de cada cara cubren el disco (menos el agujero) con menos de 0,1 % de diferencia.
+    prioridad: alta
+    nivel: web
+    estado: activa
