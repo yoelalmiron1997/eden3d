@@ -6,6 +6,7 @@
 // nunca salen del navegador.
 import * as THREE from "three";
 import * as M from "./logo-motor.js";
+import { montarMakes } from "./makes.js";
 import { Viewer, SCENES } from "./viewer.js";
 import { mountAccount, openLogin } from "./auth-ui.js";
 import { onAuth, snapshot } from "./auth.js";
@@ -457,3 +458,5 @@ onAuth((a) => { state.auth = a; });
 montarCupo(HERRAMIENTA);
 window.addEventListener("error", (e) => state.errors.push(String(e.message)));
 setBusy(false);
+
+montarMakes("logo");                             // las fotos de la comunidad, abajo de todo

@@ -12,6 +12,7 @@ import pytest
 REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SQL_TODO = open(os.path.join(REPO, "supabase", "esquema.sql"), encoding="utf-8").read().lower()
 SQL, SQL_FB = SQL_TODO.split("-- feedback de la comunidad", 1)        # cuentas y roles | feedback
+SQL_FB = SQL_FB.split("-- makes:", 1)[0]   # los makes (fotos públicas) tienen sus propias pruebas
 AUTH_JS = open(os.path.join(REPO, "web", "auth.js"), encoding="utf-8").read()
 
 
@@ -97,4 +98,4 @@ def test_las_herramientas_del_feedback_coinciden():
     m = re.search(r"export const HERRAMIENTAS = \{([^}]*)\}", js)
     web = set(re.findall(r"(\w+):", m.group(1)))
     base = set(re.findall(r"'(\w+)'", re.search(r"check \(herramienta in \(([^)]*)\)\)", SQL_FB).group(1)))
-    assert web == base == {"general", "macetas", "mate", "sopa", "topper", "chapita", "trofeo"}
+    assert web == base == {"general", "macetas", "mate", "sopa", "topper", "chapita", "trofeo", "logo"}
