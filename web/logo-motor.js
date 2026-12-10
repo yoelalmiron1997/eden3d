@@ -1,7 +1,10 @@
 // © 2026 TecnoBear — Yoel Almirón. Todos los derechos reservados.
 // Motor de "Llavero desde tu logo": todo en el navegador, sin Pyodide.
 // Logo redondo tipo sticker → paleta (k-means) → aro original afuera → grilla de 0,1 mm por
-// color → contornos (marching squares) → earcut → extrusión → 3MF de Bambu Studio / STL.
+// color (sin manchitas sueltas) → un campo suave por color → contornos interpolados (marching
+// squares sobre el campo, no escalones) → simplificados → earcut → extrusión → 3MF / STL.
+// El disco y el agujero salen de círculos exactos. Así el slicer recibe curvas lisas, con
+// pocos vértices, y no hace retracciones por cada escalón de la grilla.
 // El frente va arriba y el dorso contra la cama, espejado para que se lea al dar vuelta.
 
 /* earcut 2.2.4 — ISC License — Copyright (c) 2016, Mapbox (https://github.com/mapbox/earcut).
@@ -873,17 +876,128 @@ function buildGrids(p, sides, dark) {
       grids[si][k] = edge ? dark : s.sample((s.mirror ? -x : x) / (Rin * p.scales[si]), y / (Rin * p.scales[si]));
     });
   }
-  // suavizado de bordes entre colores (mayoría ponderada)
-  const smooth = grids.map(g => modeFilter(g, N, N, 8));
-  return { N, org, cell, grids: smooth, solid, hole: H };
+  // suavizado de bordes entre colores (mayoría ponderada) y sin manchitas sueltas: cada isla de
+  // color de menos de ~0,6 mm² pasa al color que la rodea (cada una es una retracción más)
+  const minCeldas = Math.max(4, Math.round(0.6 / (cell * cell)));
+  const smooth = grids.map(g => sinManchas(modeFilter(g, N, N, 8), N, minCeldas));
+  return { N, org, cell, grids: smooth, solid, hole: H, R, ro: p.hole.on ? H.r : 0, Rin, rim: p.hole.on ? H.ro : 0 };
 }
 
-// ---------- 5. contornos (marching squares binario) ----------
+// islas de un mismo color más chicas que minCeldas → al color vecino más frecuente
+function sinManchas(g, N, minCeldas) {
+  const comp = new Int32Array(g.length).fill(-1);
+  const pila = new Int32Array(g.length);
+  const vec = [1, -1, N, -N];
+  let id = 0;
+  for (let s0 = 0; s0 < g.length; s0++) {
+    if (g[s0] < 0 || comp[s0] >= 0) continue;
+    const c = g[s0];
+    let top = 0, n = 0;
+    pila[top++] = s0; comp[s0] = id;
+    const celdas = [];
+    while (top) {
+      const k = pila[--top]; celdas.push(k); n++;
+      const x = k % N;
+      for (const d of vec) {
+        const q = k + d;
+        if (q < 0 || q >= g.length || (d === 1 && x === N - 1) || (d === -1 && x === 0)) continue;
+        if (comp[q] < 0 && g[q] === c) { comp[q] = id; pila[top++] = q; }
+      }
+    }
+    if (n < minCeldas) {
+      const cnt = new Map();
+      for (const k of celdas) {
+        const x = k % N;
+        for (const d of vec) {
+          const q = k + d;
+          if (q < 0 || q >= g.length || (d === 1 && x === N - 1) || (d === -1 && x === 0)) continue;
+          const v = g[q];
+          if (v >= 0 && v !== c) cnt.set(v, (cnt.get(v) || 0) + 1);
+        }
+      }
+      let mejor = -1, mc = 0;
+      for (const [v, m] of cnt) if (m > mc) { mc = m; mejor = v; }
+      if (mejor >= 0) for (const k of celdas) g[k] = mejor;
+    }
+    id++;
+  }
+  return g;
+}
+
+// ---------- 5. contornos ----------
+// Un campo suave por color: el indicador del color difuminado (gaussiana de ~0,8 celdas) menos
+// el máximo de los otros colores y de "afuera" (círculo exacto del disco y del agujero). El
+// borde entre dos colores es donde sus campos se igualan: los dos lados lo calculan igual, así
+// que los colores siguen encastrando sin huecos, pero el borde sale liso y no en escalones.
+function difuminar(I, N) {
+  const K = [0.0545, 0.2442, 0.4026, 0.2442, 0.0545];          // gaussiana σ ≈ 0,8 celdas
+  const a = new Float32Array(I.length), b = new Float32Array(I.length);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let s = 0;
+    for (let d = -2; d <= 2; d++) { const x = Math.min(N - 1, Math.max(0, i + d)); s += K[d + 2] * I[j * N + x]; }
+    a[j * N + i] = s;
+  }
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    let s = 0;
+    for (let d = -2; d <= 2; d++) { const y = Math.min(N - 1, Math.max(0, j + d)); s += K[d + 2] * a[y * N + i]; }
+    b[j * N + i] = s;
+  }
+  return b;
+}
+// campo de "afuera": 0,5 justo sobre el círculo del disco (y del agujero), con la misma pendiente
+// que un borde difuminado
+function campoAfuera(G) {
+  const { N, org, cell, R, ro, hole } = G;
+  const f = new Float32Array(N * N);
+  const k = 0.5 / (cell * 1.0);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = org + (i + 0.5) * cell, y = org + (j + 0.5) * cell;
+    let d = Math.hypot(x, y) - R;
+    if (ro > 0) d = Math.max(d, ro - Math.hypot(x - hole.x, y - hole.y));
+    f[j * N + i] = Math.min(1, Math.max(0, 0.5 + d * k));
+  }
+  return f;
+}
+function camposColores(G, g, k, dark) {
+  const { N, org, cell, Rin, rim, hole } = G;
+  const I = Array.from({ length: k }, () => new Float32Array(N * N));
+  for (let i = 0; i < g.length; i++) if (g[i] >= 0) I[g[i]][i] = 1;
+  const F = I.map(x => difuminar(x, N));
+  // el aro de afuera y el borde del agujero (color oscuro) salen de sus círculos exactos
+  const kk = 0.5 / cell;
+  const D = F[dark];
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = org + (i + 0.5) * cell, y = org + (j + 0.5) * cell;
+    // el aro: entre Rin y R; el borde del agujero: entre su radio y el del borde
+    const r = Math.hypot(x, y);
+    let d = Math.min(r - Rin, G.R - r);
+    if (rim > 0) { const dh = Math.hypot(x - hole.x, y - hole.y); d = Math.max(d, Math.min(rim - dh, dh - G.ro)); }
+    const f = Math.min(1, Math.max(0, 0.5 + d * kk));
+    const q = j * N + i;
+    if (f > D[q]) D[q] = f;
+    if (f > 0.5) for (let c = 0; c < k; c++) if (c !== dark) F[c][q] = Math.min(F[c][q], 1 - f);
+  }
+  return F;
+}
+// el campo con signo de un color: positivo adentro de su zona
+function campoDe(ci, F, fuera) {
+  const n = fuera.length, out = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    let m = fuera[i];
+    for (let j = 0; j < F.length; j++) if (j !== ci && F[j][i] > m) m = F[j][i];
+    out[i] = F[ci][i] - m;
+  }
+  return out;
+}
+
+// marching squares sobre un campo (positivo = adentro), con el corte interpolado en cada arista.
 // devuelve polígonos [{outer:[[x,y]...], holes:[[...]]}] en mm
-function contours(mask, N, org, cell) {
+function contours(F, N, org, cell, tol) {
   const W = N + 2;
+  const V = new Float32Array(W * W).fill(-1);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) V[(j + 1) * W + i + 1] = F[j * N + i];
   const B = new Uint8Array(W * W);
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) B[(j + 1) * W + i + 1] = mask[j * N + i];
+  for (let q = 0; q < V.length; q++) B[q] = V[q] > 0 ? 1 : 0;
   // puntos medios de aristas: id horizontal (i,j)-(i+1,j): 2*(j*W+i); vertical (i,j)-(i,j+1): 2*(j*W+i)+1
   const next = new Map();
   const hE = (i, j) => 2 * (j * W + i), vE = (i, j) => 2 * (j * W + i) + 1;
@@ -912,7 +1026,11 @@ function contours(mask, N, org, cell) {
   }
   const pt = (id) => {
     const k = id >> 1, i = k % W, j = (k - i) / W;
-    const gx = (id & 1) ? i : i + 0.5, gy = (id & 1) ? j + 0.5 : j;
+    // arista horizontal (i,j)-(i+1,j) o vertical (i,j)-(i,j+1): el cero del campo, interpolado
+    const a = V[j * W + i], b = (id & 1) ? V[(j + 1) * W + i] : V[j * W + i + 1];
+    let t = a / (a - b);
+    if (!(t >= 0.02 && t <= 0.98)) t = t < 0.02 || t !== t ? 0.02 : 0.98;
+    const gx = (id & 1) ? i : i + t, gy = (id & 1) ? j + t : j;
     return [org + (gx - 1 + 0.5) * cell, org + (gy - 1 + 0.5) * cell];
   };
   const loops = [];
@@ -920,7 +1038,7 @@ function contours(mask, N, org, cell) {
     if (!next.has(start)) continue;
     const loop = []; let cur = start;
     while (next.has(cur)) { loop.push(pt(cur)); const n = next.get(cur); next.delete(cur); cur = n; }
-    if (loop.length >= 3) loops.push(simplify(loop.reverse()));
+    if (loop.length >= 3) loops.push(simplificar(loop.reverse(), tol));
   }
   const outers = [], holes = [];
   for (const l of loops) { if (l.length < 3) continue; const a = area(l); if (Math.abs(a) < 0.0005) continue; (a > 0 ? outers : holes).push({ pts: l, a: Math.abs(a), bb: bbox(l) }); }
@@ -939,6 +1057,38 @@ function contours(mask, N, org, cell) {
 function area(l) { let s = 0; for (let i = 0, n = l.length; i < n; i++) { const a = l[i], b = l[(i + 1) % n]; s += a[0] * b[1] - b[0] * a[1]; } return s / 2; }
 function bbox(l) { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const p of l) { if (p[0] < a) a = p[0]; if (p[1] < b) b = p[1]; if (p[0] > c) c = p[0]; if (p[1] > d) d = p[1]; } return [a, b, c, d]; }
 function pip(p, l) { let ins = false; for (let i = 0, j = l.length - 1; i < l.length; j = i++) { const a = l[i], b = l[j]; if ((a[1] > p[1]) !== (b[1] > p[1]) && p[0] < (b[0] - a[0]) * (p[1] - a[1]) / (b[1] - a[1]) + a[0]) ins = !ins; } return ins; }
+// Douglas–Peucker en lazo cerrado: deja los vértices que se apartan más de tol (mm) de la cuerda
+function simplificar(l, tol) {
+  const n = l.length;
+  if (n < 8 || !(tol > 0)) return simplify(l);
+  // partir en el punto más lejano del primero, para tener dos tramos abiertos
+  let far = 0, fd = -1;
+  for (let i = 1; i < n; i++) { const d = (l[i][0] - l[0][0]) ** 2 + (l[i][1] - l[0][1]) ** 2; if (d > fd) { fd = d; far = i; } }
+  const keep = new Uint8Array(n); keep[0] = keep[far] = 1;
+  const t2 = tol * tol;
+  const tramo = (a, b) => {               // a < b, índices en l (b puede ser n = vuelta a 0)
+    const pila = [[a, b]];
+    while (pila.length) {
+      const [i0, i1] = pila.pop();
+      if (i1 - i0 < 2) continue;
+      const A = l[i0], Bp = l[i1 % n];
+      const dx = Bp[0] - A[0], dy = Bp[1] - A[1], L2 = dx * dx + dy * dy || 1e-12;
+      let md = -1, mi = -1;
+      for (let i = i0 + 1; i < i1; i++) {
+        const P = l[i];
+        const t = Math.max(0, Math.min(1, ((P[0] - A[0]) * dx + (P[1] - A[1]) * dy) / L2));
+        const ex = A[0] + t * dx - P[0], ey = A[1] + t * dy - P[1];
+        const d = ex * ex + ey * ey;
+        if (d > md) { md = d; mi = i; }
+      }
+      if (md > t2) { keep[mi] = 1; pila.push([i0, mi], [mi, i1]); }
+    }
+  };
+  tramo(0, far); tramo(far, n);
+  const out = [];
+  for (let i = 0; i < n; i++) if (keep[i]) out.push(l[i]);
+  return out.length >= 3 ? out : simplify(l);
+}
 function simplify(l) { // saca puntos colineales (exacto, no mueve bordes compartidos)
   const out = []; const n = l.length;
   for (let i = 0; i < n; i++) {
@@ -1074,23 +1224,33 @@ function generate(prep, p) {
   const dos = prep.sides.length > 1;
   const zb = dos ? p.tColor : 0;
   const parts = [];
-  parts.push({ name: "nucleo", ext: prep.ext[prep.dark], ci: prep.dark,
-    mesh: extrude(contours(G.solid, N, org, cell), zb, zb + p.tCore) });
+  const tol = cell * 0.2;                         // 0,02 mm: no se ve, y saca miles de vértices
+  // el núcleo: el disco con el agujero, de círculos exactos (lados de ~0,15 mm)
+  const circ = (cx, cy, r, horario) => {
+    const n = Math.max(48, Math.ceil(2 * Math.PI * r / 0.15)), out = [];
+    for (let i = 0; i < n; i++) { const a = (horario ? -1 : 1) * 2 * Math.PI * i / n; out.push([cx + r * Math.cos(a), cy + r * Math.sin(a)]); }
+    return out;
+  };
+  const nucleo = [{ outer: circ(0, 0, G.R, false), holes: G.ro > 0 ? [circ(G.hole.x, G.hole.y, G.ro, true)] : [] }];
+  parts.push({ name: "nucleo", ext: prep.ext[prep.dark], ci: prep.dark, mesh: extrude(nucleo, zb, zb + p.tCore) });
+  const fuera = campoAfuera(G);
   const zf = zb + p.tCore;
   const capas = dos ? [["dorso", 1, 0], ["frente", 0, zf]] : [["frente", 0, zf]];
   const bg = prep.sides[0].info.bg;
   let alto = zf + p.tColor;
   for (const [nm, si, z0] of capas) {
+    const g = G.grids[si];
+    const F = camposColores(G, g, prep.pal.length, prep.dark);
     for (let ci = 0; ci < prep.pal.length; ci++) {
-      const m = new Uint8Array(N * N); let any = false;
-      const g = G.grids[si];
-      for (let i = 0; i < m.length; i++) if (g[i] === ci) { m[i] = 1; any = true; }
+      let any = false;
+      for (let i = 0; i < g.length; i++) if (g[i] === ci) { any = true; break; }
       if (!any) continue;
+      const m = campoDe(ci, F, fuera);
       let z1 = z0 + p.tColor;
       if (nm === "frente" && p.modo === "relieve" && ci !== bg)
         z1 += p.relieve * (p.escalonado && ci === prep.dark ? 0.5 : 1);
       alto = Math.max(alto, z1);
-      const mesh = extrude(contours(m, N, org, cell), z0, z1);
+      const mesh = extrude(contours(m, N, org, cell, tol), z0, z1);
       if (mesh.t.length) parts.push({ name: `${nm}_color${prep.ext[ci]}`, ext: prep.ext[ci], ci, mesh });
     }
   }
