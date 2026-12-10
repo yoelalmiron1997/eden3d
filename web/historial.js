@@ -20,6 +20,7 @@
 
 import { montarColecciones } from "./colecciones.js";
 import { montarCupo, herramientaDeLaPagina } from "./planes.js";
+import { montarMakes } from "./makes.js";
 
 const MAX_PASOS = 100;
 
@@ -171,6 +172,7 @@ export function montarHistorial({ controles, extra = null, refrescar = () => {},
   const coleccion = montarColecciones({ herramienta, viewer, barra: bar, abrir: abrirDiseno,
     capturar: () => { const p = capturar(); return { c: p.c, x: p.x }; } });
   montarCupo(herramienta);
+  montarMakes(herramienta);                      // las fotos de la comunidad, abajo de todo
 
   return {
     deshacer, rehacer, deCero, coleccion,

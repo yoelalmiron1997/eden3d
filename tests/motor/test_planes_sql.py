@@ -25,9 +25,21 @@ create function auth.uid() returns uuid language sql stable as
   $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 grant usage on schema auth to authenticated, anon;
 grant usage on schema public to authenticated, anon;
+-- storage de mentira, como el de Supabase (buckets, objects con RLS y foldername)
+create schema storage;
+create table storage.buckets (id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects (id bigserial primary key, bucket_id text references storage.buckets (id), name text, owner uuid default auth.uid());
+alter table storage.objects enable row level security;
+create function storage.foldername(name text) returns text[] language sql immutable as
+  $$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+grant usage on schema storage to authenticated, anon;
+grant select, insert, delete on storage.objects to authenticated;
+grant select on storage.objects to anon;
+grant usage on all sequences in schema storage to authenticated;
 """
 GRANTS = """
 grant select, insert, update, delete on all tables in schema public to authenticated;
+grant select on all tables in schema public to anon;
 """
 U = {"gratis": "00000000-0000-0000-0000-00000000000a", "pro": "00000000-0000-0000-0000-00000000000b",
      "admin": "00000000-0000-0000-0000-00000000000c", "otro": "00000000-0000-0000-0000-00000000000d"}
@@ -159,3 +171,82 @@ def test_colecciones_cinco_disenos_premium(pg):
     pg("update perfiles set rol = 'pro' where id = '%s'" % U["pro"])
     with pytest.raises(RuntimeError, match="check"):
         como(pg, "pro", "insert into disenos (herramienta, nombre, datos) values ('llaveros', '', '{}')")
+
+
+def _foto(uid, n="abcdefgh"):
+    return "%s/%s.jpg" % (uid, n)
+
+
+def _make(pg, quien, herramienta="medallas", n="abcdefgh"):
+    return como(pg, quien, "insert into makes (nombre, herramienta, foto, miniatura, texto) values "
+                "('Ana', '%s', '%s', '%s', 'Me salió así') returning id" % (herramienta, _foto(U[quien], n), _foto(U[quien], n + "_t")))
+
+
+@pytest.mark.spec("MAK-001")
+def test_makes_suben_las_cuentas_y_las_ve_cualquiera(pg):
+    mid = _make(pg, "otro")
+    assert mid
+    # sin cuenta también se ven
+    assert pg("select count(*) from makes where id = %s" % mid, "anon", None) == "1"
+    # no se puede subir a nombre de otro ni con la foto en la carpeta de otro
+    with pytest.raises(RuntimeError, match="row-level security"):
+        como(pg, "gratis", "insert into makes (nombre, herramienta, foto, miniatura) values ('X', 'mate', '%s', '%s')"
+             % (_foto(U["otro"]), _foto(U["otro"], "abcdefgh_t")))
+    with pytest.raises(RuntimeError, match="check|row-level security"):
+        como(pg, "gratis", "insert into makes (nombre, herramienta, foto, miniatura) values ('X', 'mate', '../x.jpg', '../y.jpg')")
+    with pytest.raises(RuntimeError, match="check"):
+        _make(pg, "gratis", herramienta="nada")
+    # no se puede marcar como oculta ni con denuncias al subir (la base lo pone en cero)
+    como(pg, "gratis", "insert into makes (nombre, herramienta, foto, miniatura, denuncias) values ('X', 'mate', '%s', '%s', 0)"
+         % (_foto(U["gratis"], "zzzzzzzz"), _foto(U["gratis"], "zzzzzzzz_t")))
+    # sólo el admin cambia una ajena; el autor o el admin la borran
+    como(pg, "gratis", "update makes set texto = 'hack' where id = %s" % mid)
+    assert pg("select texto from makes where id = %s" % mid) == "Me salió así"
+    como(pg, "gratis", "delete from makes where id = %s" % mid)
+    assert pg("select count(*) from makes where id = %s" % mid) == "1"
+    como(pg, "admin", "delete from makes where id = %s" % mid)
+    assert pg("select count(*) from makes where id = %s" % mid) == "0"
+
+
+@pytest.mark.spec("MAK-001")
+def test_makes_cinco_por_dia(pg):
+    pg("delete from makes_envios")
+    for i in range(5):
+        _make(pg, "pro", n="pro%05d" % i)
+    with pytest.raises(RuntimeError, match="limite_makes"):
+        _make(pg, "pro", n="pro99999")
+    como(pg, "pro", "delete from makes where autor = auth.uid()")            # borrar no saltea el límite
+    with pytest.raises(RuntimeError, match="limite_makes"):
+        _make(pg, "pro", n="pro88888")
+    for i in range(6):
+        _make(pg, "admin", n="adm%05d" % i)                                 # el admin no tiene límite
+
+
+@pytest.mark.spec("MAK-002")
+def test_makes_tres_denuncias_la_ocultan(pg):
+    mid = _make(pg, "otro", n="denuncia1")
+    for quien in ("gratis", "pro"):
+        como(pg, quien, "insert into makes_denuncias (make_id) values (%s)" % mid)
+    with pytest.raises(RuntimeError, match="duplicate|unique"):
+        como(pg, "gratis", "insert into makes_denuncias (make_id) values (%s)" % mid)
+    assert pg("select oculto from makes where id = %s" % mid, "anon", None) == "f"
+    como(pg, "admin", "insert into makes_denuncias (make_id) values (%s)" % mid)
+    assert pg("select count(*) from makes where id = %s" % mid, "anon", None) == "0"          # oculta
+    assert como(pg, "otro", "select oculto from makes where id = %s" % mid) == "t"           # el autor la ve
+    como(pg, "admin", "update makes set oculto = false where id = %s" % mid)                 # el admin la vuelve a mostrar
+    assert pg("select count(*) from makes where id = %s" % mid, "anon", None) == "1"
+
+
+@pytest.mark.spec("MAK-001")
+def test_bucket_cada_uno_en_su_carpeta(pg):
+    assert pg("select public::text || ':' || file_size_limit from storage.buckets where id = 'makes'") == "true:2097152"
+    como(pg, "gratis", "insert into storage.objects (bucket_id, name) values ('makes', '%s')" % _foto(U["gratis"], "archivo1"))
+    with pytest.raises(RuntimeError, match="row-level security"):
+        como(pg, "gratis", "insert into storage.objects (bucket_id, name) values ('makes', '%s')" % _foto(U["otro"], "archivo2"))
+    como(pg, "gratis", "insert into storage.objects (bucket_id, name) values ('makes', '%s')" % _foto(U["gratis"], "archivo3"))
+    como(pg, "gratis", "delete from storage.objects where name = '%s'" % _foto(U["gratis"], "archivo3"))   # el dueño borra
+    assert pg("select count(*) from storage.objects where name = '%s'" % _foto(U["gratis"], "archivo3")) == "0"
+    como(pg, "otro", "delete from storage.objects where name = '%s'" % _foto(U["gratis"], "archivo1"))
+    assert pg("select count(*) from storage.objects where name = '%s'" % _foto(U["gratis"], "archivo1")) == "1"
+    como(pg, "admin", "delete from storage.objects where name = '%s'" % _foto(U["gratis"], "archivo1"))
+    assert pg("select count(*) from storage.objects where name = '%s'" % _foto(U["gratis"], "archivo1")) == "0"

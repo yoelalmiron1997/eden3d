@@ -1,0 +1,43 @@
+area: Makes de la comunidad
+prefijo: MAK
+specs:
+  - id: MAK-001
+    titulo: Fotos de lo que la gente imprimió, en cada generador
+    descripcion: >
+      Abajo de cada generador está "Makes de la comunidad": las fotos de piezas impresas con esa
+      herramienta, con el nombre de quien la subió, la impresora y un comentario. Las ve cualquiera;
+      para subir una hay que tener cuenta. La web achica la foto (1600 px y una miniatura) y le saca
+      los datos EXIF (como la ubicación) antes de subirla.
+    criterio: >
+      Las fotos se ven sin cuenta; cada cuenta sube hasta 5 por día (borrar no saltea el límite; el
+      admin no tiene límite) y sólo a su carpeta del bucket "makes" (JPG de hasta 2 MB); nadie sube a
+      nombre de otro; cada uno borra las suyas y el admin cualquiera; la galería muestra las de esa
+      herramienta, las más nuevas primero, y abre cada una en grande.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: MAK-002
+    titulo: Denunciar una foto
+    descripcion: >
+      Cualquier cuenta puede denunciar una foto (una vez); con 3 denuncias de cuentas distintas se
+      oculta sola hasta que el admin la revise y la vuelva a mostrar o la borre.
+    criterio: >
+      La misma cuenta no denuncia dos veces; con 3 denuncias deja de verse para los demás (el autor
+      y el admin la siguen viendo, marcada); el admin la puede volver a mostrar.
+    prioridad: alta
+    nivel: motor
+    estado: activa
+  - id: MAK-003
+    titulo: Makes en la web
+    descripcion: >
+      La sección aparece en todos los generadores, con "Subir mi impresión" (pide ingresar si no hay
+      cuenta), la vista en grande, borrar las propias, denunciar las ajenas y, para el admin,
+      mostrar las ocultas.
+    criterio: >
+      Sin fotos se invita a subir la primera; subir una foto la achica a JPG, la muestra primera con
+      el nombre de la cuenta y la impresora del perfil; la sexta del día avisa el límite en español;
+      la vista en grande muestra la foto, el texto y la fecha; las propias se borran; las ajenas se
+      denuncian; sin errores en la consola.
+    prioridad: alta
+    nivel: web
+    estado: activa

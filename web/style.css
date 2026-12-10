@@ -846,3 +846,43 @@ body.visor-grande { overflow: hidden; }
 .lg-guia { margin-top: 12px; font-size: 13px; }
 .lg-guia summary { cursor: pointer; font-weight: 700; }
 .lg-guia ol { margin: 6px 0 0; padding-left: 20px; color: var(--muted); }
+
+/* ---- makes de la comunidad ---- */
+.makes { max-width: var(--max, 1280px); margin: 28px auto 8px; padding: 0 20px; }
+.makes[hidden] { display: none; }
+.makes-cab { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 14px; }
+.makes-cab h2 { margin: 0 0 4px; font-size: 22px; }
+.makes-cab p { margin: 0; }
+.makes-grilla { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+.make button { display: block; width: 100%; padding: 0; border: 1px solid var(--line); border-radius: var(--radius);
+  overflow: hidden; background: var(--surface); cursor: zoom-in; position: relative; text-align: left; min-height: 0;
+  text-transform: none; letter-spacing: 0; font-weight: 400; }
+.make button:hover { border-color: var(--lima, var(--green)); }
+.make img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; background: var(--stage); }
+.make-pie { display: flex; flex-direction: column; gap: 1px; padding: 8px 10px; font-size: 13px; }
+.make-pie strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.make-pie span { color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.make.oculto img { opacity: .45; }
+.make-marca { position: absolute; top: 8px; left: 8px; background: var(--danger, #e5484d); color: #fff; font-size: 11px;
+  padding: 2px 8px; border-radius: 999px; }
+.makes-vacia { grid-column: 1 / -1; padding: 28px; text-align: center; border: 1px dashed var(--line); border-radius: var(--radius); }
+.makes-dlg .modal-box { width: min(480px, 94vw); }
+.makes-elegir { display: block; cursor: pointer; }
+.makes-elegir input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.makes-previa { display: grid; place-items: center; min-height: 160px; border: 1px dashed var(--line); border-radius: var(--radius);
+  color: var(--muted); text-align: center; padding: 10px; overflow: hidden; }
+.makes-elegir:focus-within .makes-previa, .makes-elegir:hover .makes-previa { border-color: var(--lima, var(--green)); }
+.makes-previa img { max-width: 100%; max-height: 260px; border-radius: calc(var(--radius) - 2px); }
+.makes-error { color: var(--danger, #e5484d); font-size: 13px; margin: 6px 0 0; }
+.makes-error[hidden] { display: none; }
+.makes-ver .modal-box { width: min(920px, 96vw); max-height: 94vh; overflow: auto; }
+.makes-grande { display: block; width: 100%; max-height: 70vh; object-fit: contain; background: var(--stage); border-radius: var(--radius); }
+.makes-pie { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.makes-pie > div { display: flex; flex-direction: column; }
+.makes-cara { width: 36px; height: 36px; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+  background: var(--lima, var(--green)); color: #111; font-weight: 700; font-size: 13px; flex: none; }
+.makes-cara img { width: 100%; height: 100%; object-fit: cover; }
+.makes-texto { margin: 10px 0 0; white-space: pre-wrap; }
+.makes-oculto { margin: 10px 0 0; color: var(--danger, #e5484d); font-size: 13px; }
+.makes-acc { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; align-items: center; }

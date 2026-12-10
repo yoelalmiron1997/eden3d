@@ -72,7 +72,7 @@ create table if not exists public.feedback (
   detalle text not null default '' check (char_length(detalle) <= 90),
   avatar text not null default '' check (char_length(avatar) <= 40000),
   herramienta text not null default 'general'
-    check (herramienta in ('general', 'macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo')),
+    check (herramienta in ('general', 'macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo', 'logo')),
   tipo text not null default 'idea' check (tipo in ('idea', 'error', 'comentario')),
   texto text not null check (char_length(texto) between 3 and 1000),
   estado text not null default 'abierto' check (estado in ('abierto', 'resuelto')),
@@ -82,7 +82,7 @@ create index if not exists feedback_creado on public.feedback (creado desc);
 -- si la tabla ya existía, la lista de herramientas se actualiza (cada herramienta nueva se suma acá)
 alter table public.feedback drop constraint if exists feedback_herramienta_check;
 alter table public.feedback add constraint feedback_herramienta_check
-  check (herramienta in ('general', 'macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo'));
+  check (herramienta in ('general', 'macetas', 'mate', 'sopa', 'topper', 'chapita', 'trofeo', 'logo'));
 alter table public.feedback enable row level security;
 
 drop policy if exists "feedback: lo leen las cuentas" on public.feedback;
@@ -301,3 +301,113 @@ end $$;
 drop trigger if exists disenos_fijos on public.disenos;
 create trigger disenos_fijos before update on public.disenos
   for each row execute function public.disenos_fijos();
+
+-- ===========================================================================
+-- MAKES: FOTOS DE LO QUE LA GENTE IMPRIMIÓ CON CADA GENERADOR
+-- Las ve cualquiera (también sin cuenta). Las suben las cuentas, hasta 5 por día, a su
+-- propia carpeta del bucket público "makes" (la web achica la foto y le saca los datos
+-- EXIF, como la ubicación). Cada uno borra las suyas; el admin borra cualquiera.
+-- Moderación: con 3 denuncias de cuentas distintas la foto se oculta sola hasta que el admin
+-- la revise (la puede volver a mostrar o borrar).
+-- ===========================================================================
+create table if not exists public.makes (
+  id bigint generated always as identity primary key,
+  autor uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  nombre text not null check (char_length(nombre) between 1 and 60),
+  avatar text not null default '' check (char_length(avatar) <= 40000),
+  herramienta text not null check (public.herramienta_valida(herramienta)),
+  foto text not null check (foto ~ '^[0-9a-f-]{36}/[0-9a-z_-]{8,64}\.jpg$'),
+  miniatura text not null check (miniatura ~ '^[0-9a-f-]{36}/[0-9a-z_-]{8,64}\.jpg$'),
+  texto text not null default '' check (char_length(texto) <= 300),
+  impresora text not null default '' check (char_length(impresora) <= 60),
+  denuncias int not null default 0,
+  oculto boolean not null default false,
+  creado timestamptz not null default now()
+);
+create index if not exists makes_herramienta on public.makes (herramienta, creado desc);
+alter table public.makes enable row level security;
+
+drop policy if exists "makes: las ve cualquiera" on public.makes;
+create policy "makes: las ve cualquiera" on public.makes
+  for select to anon, authenticated using (not oculto or autor = auth.uid() or public.es_admin());
+drop policy if exists "makes: cada uno sube la suya" on public.makes;
+create policy "makes: cada uno sube la suya" on public.makes
+  for insert to authenticated with check (
+    autor = auth.uid() and not oculto and denuncias = 0
+    and split_part(foto, '/', 1) = auth.uid()::text and split_part(miniatura, '/', 1) = auth.uid()::text);
+drop policy if exists "makes: el admin la oculta o la muestra" on public.makes;
+create policy "makes: el admin la oculta o la muestra" on public.makes
+  for update to authenticated using (public.es_admin()) with check (public.es_admin());
+drop policy if exists "makes: borra el autor o el admin" on public.makes;
+create policy "makes: borra el autor o el admin" on public.makes
+  for delete to authenticated using (autor = auth.uid() or public.es_admin());
+
+create table if not exists public.makes_envios (
+  autor uuid not null references auth.users (id) on delete cascade,
+  creado timestamptz not null default now()
+);
+create index if not exists makes_envios_autor on public.makes_envios (autor, creado desc);
+alter table public.makes_envios enable row level security;
+
+create or replace function public.limite_makes()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare n int;
+begin
+  new.creado := now();
+  new.denuncias := 0;
+  new.oculto := false;
+  if public.es_admin() then return new; end if;
+  perform pg_advisory_xact_lock(hashtext('makes:' || auth.uid()::text));
+  select count(*) into n from public.makes_envios where autor = auth.uid() and creado > now() - interval '24 hours';
+  if n >= 5 then
+    raise exception 'limite_makes' using errcode = 'P0001';
+  end if;
+  insert into public.makes_envios (autor) values (auth.uid());
+  delete from public.makes_envios where creado < now() - interval '2 days';
+  return new;
+end $$;
+drop trigger if exists limite_makes on public.makes;
+create trigger limite_makes before insert on public.makes
+  for each row execute function public.limite_makes();
+
+-- denuncias: una por cuenta y por foto; a las 3 se oculta
+create table if not exists public.makes_denuncias (
+  make_id bigint not null references public.makes (id) on delete cascade,
+  autor uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  creado timestamptz not null default now(),
+  primary key (make_id, autor)
+);
+alter table public.makes_denuncias enable row level security;
+drop policy if exists "denuncias: cada uno la suya" on public.makes_denuncias;
+create policy "denuncias: cada uno la suya" on public.makes_denuncias
+  for insert to authenticated with check (autor = auth.uid());
+drop policy if exists "denuncias: el admin las ve" on public.makes_denuncias;
+create policy "denuncias: el admin las ve" on public.makes_denuncias
+  for select to authenticated using (autor = auth.uid() or public.es_admin());
+
+create or replace function public.contar_denuncia()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  update public.makes set denuncias = denuncias + 1, oculto = oculto or denuncias + 1 >= 3
+    where id = new.make_id;
+  return new;
+end $$;
+drop trigger if exists contar_denuncia on public.makes_denuncias;
+create trigger contar_denuncia after insert on public.makes_denuncias
+  for each row execute function public.contar_denuncia();
+
+-- el bucket de las fotos: público para ver; cada cuenta sube sólo a su carpeta (su id),
+-- JPG de hasta 2 MB; borra el dueño o el admin
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('makes', 'makes', true, 2097152, array['image/jpeg'])
+  on conflict (id) do update set public = true, file_size_limit = 2097152, allowed_mime_types = array['image/jpeg'];
+drop policy if exists "makes: cada uno sube a su carpeta" on storage.objects;
+create policy "makes: cada uno sube a su carpeta" on storage.objects
+  for insert to authenticated with check (bucket_id = 'makes' and (storage.foldername(name))[1] = auth.uid()::text);
+-- borrar un archivo pide poder verlo (Supabase: remove = SELECT + DELETE); las fotos son públicas
+drop policy if exists "makes: se ven" on storage.objects;
+create policy "makes: se ven" on storage.objects
+  for select to anon, authenticated using (bucket_id = 'makes');
+drop policy if exists "makes: borra el dueño o el admin" on storage.objects;
+create policy "makes: borra el dueño o el admin" on storage.objects
+  for delete to authenticated using (bucket_id = 'makes' and ((storage.foldername(name))[1] = auth.uid()::text or public.es_admin()));
