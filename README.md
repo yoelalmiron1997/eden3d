@@ -1,6 +1,6 @@
 # Herramientas de TecnoBear · Eden3D Studio
 
-[![Calidad y GitHub Pages](https://github.com/yoelalmiron1997/eden3d/actions/workflows/calidad.yml/badge.svg)](https://github.com/yoelalmiron1997/eden3d/actions/workflows/calidad.yml)
+[![Calidad y GitHub Pages](https://github.com/yoelalmiron1997/ElMotorcito/actions/workflows/calidad.yml/badge.svg)](https://github.com/yoelalmiron1997/ElMotorcito/actions/workflows/calidad.yml)
 
 Configurador web de **macetas paramétricas para impresión 3D (FDM, PLA)** de Eden3D:
 elegís diseño, tamaño, plato con autorriego y drenaje, lo ves en 3D y bajás el 3MF.
@@ -120,15 +120,18 @@ Tercera herramienta: **sopas de letras para imprimir, cortadas en piezas que enc
   Descarga en 3MF (una pieza por objeto, acomodadas en la cama) o STL. Para letras de
   otro color: cambio de filamento a la altura de la base.
 
-* **Web (home de herramientas):** https://yoelalmiron1997.github.io/eden3d/
-* **Sopa de letras 3D:** https://yoelalmiron1997.github.io/eden3d/sopa.html
-* **Mate con hueco:** https://yoelalmiron1997.github.io/eden3d/mate.html
-* **Topper para tortas:** https://yoelalmiron1997.github.io/eden3d/topper.html
-* **Chapitas para collares:** https://yoelalmiron1997.github.io/eden3d/chapita.html
-* **Trofeos para eventos:** https://yoelalmiron1997.github.io/eden3d/trofeo.html
-* **Banda de recibida:** https://yoelalmiron1997.github.io/eden3d/banda.html
-* **Generador de macetas:** https://yoelalmiron1997.github.io/eden3d/macetas.html
-* **Tablero de calidad:** https://yoelalmiron1997.github.io/eden3d/calidad/
+* **Web (home de herramientas):** https://yoelalmiron1997.github.io/ElMotorcito/
+* **Sopa de letras 3D:** https://yoelalmiron1997.github.io/ElMotorcito/sopa.html
+* **Mate con hueco:** https://yoelalmiron1997.github.io/ElMotorcito/mate.html
+* **Topper para tortas:** https://yoelalmiron1997.github.io/ElMotorcito/topper.html
+* **Chapitas para collares:** https://yoelalmiron1997.github.io/ElMotorcito/chapita.html
+* **Trofeos para eventos:** https://yoelalmiron1997.github.io/ElMotorcito/trofeo.html
+* **Banda de recibida:** https://yoelalmiron1997.github.io/ElMotorcito/banda.html
+* **Generador de macetas:** https://yoelalmiron1997.github.io/ElMotorcito/macetas.html
+* **Llaveros con nombre:** https://yoelalmiron1997.github.io/ElMotorcito/llaveros.html
+* **Medallas:** https://yoelalmiron1997.github.io/ElMotorcito/medallas.html
+* **Llavero desde tu logo:** https://yoelalmiron1997.github.io/ElMotorcito/logo.html
+* **Tablero de calidad:** https://yoelalmiron1997.github.io/ElMotorcito/calidad/
 
 > © 2026 Eden3D — Yoel Almirón. **Todos los derechos reservados.** El repositorio es
 > público para poder verse, pero no es código abierto: ver [LICENSE](LICENSE).
