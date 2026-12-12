@@ -98,6 +98,8 @@ def test_tarjeta_llaveros_en_el_inicio(browser, base_url):
 @pytest.mark.spec("LLA-008")
 def test_placa_en_la_impresora_y_cantidades(browser, base_url):
     ctx = browser.new_context(viewport={"width": 1280, "height": 900})
+    # sin cuentas: la prueba no depende del Supabase real (si no, la galería de makes lo consulta)
+    ctx.add_init_script("window.__EDEN_AUTH_MOCK = %s;" % json.dumps({"role": "sin-cuentas"}))
     pg = ctx.new_page()
     errores = []
     pg.on("console", lambda m: errores.append(m.text) if m.type == "error" else None)

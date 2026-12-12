@@ -7,8 +7,8 @@ La web es estática (GitHub Pages), así que las cuentas viven en
 2. **Crear las tablas y reglas**: *SQL Editor* → pegar
    [`supabase/esquema.sql`](../supabase/esquema.sql) → *Run*.
 3. **Direcciones permitidas**: *Authentication → URL Configuration*:
-   * Site URL: `https://yoelalmiron1997.github.io/eden3d/`
-   * Redirect URLs: `https://yoelalmiron1997.github.io/eden3d/**`
+   * Site URL: `https://yoelalmiron1997.github.io/ElMotorcito/`
+   * Redirect URLs: `https://yoelalmiron1997.github.io/ElMotorcito/**`
 4. **Conectar la web**: *Project Settings → API Keys → Legacy* y copiar
    *Project URL* y la clave **anon** (nunca la `service_role`) en
    [`web/config.js`](../web/config.js). (Opcional: en GitHub, *Settings → Secrets and
